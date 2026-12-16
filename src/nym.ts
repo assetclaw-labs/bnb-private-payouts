@@ -1,0 +1,160 @@
+// Optional: send the agent's own network traffic through the Nym mixnet.
+//
+// With NYM=on, every call the agent makes to the BNB Chain RPC and to Hinkal's API goes through
+// Nym's mixnet, so neither the RPC node nor Hinkal's servers see the agent's IP address or can
+// tie its requests together by address. NYM=off (the default) uses direct connections.
+//
+// How it is wired:
+// - ethers (ours and the Hinkal SDK's, one shared CommonJS copy): FetchRequest.registerGetUrl,
+//   so every JSON-RPC call in the process goes through Nym.
+// - Hinkal's SDK sends its API calls through one shared HTTP client that the SDK lets callers
+//   replace (httpClient.setHttpClient). It isn't exported from the package root, so it is
+//   loaded by its file path in @hinkal/common 0.4.1 (pinned). A test checks the path still holds.
+// - The SDK's copy of axios also gets Nym as its default, for the few calls that use axios directly.
+//
+// Not covered: when proofs are made locally, Hinkal's SDK downloads its circuit files (the same
+// public files for every user) inside a worker thread, which has its own HTTP client. Those
+// downloads go direct. They carry no payout data. See the README.
+
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import type * as EthersNs from "ethers";
+
+const require = createRequire(import.meta.url);
+const { FetchRequest } = require("ethers") as typeof EthersNs;
+
+/** Same signature as fetch(). */
+export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+/** An ethers v6 getUrlFunc. */
+export type GetUrlFn = Parameters<typeof FetchRequest.registerGetUrl>[0];
+
+export interface NymSettings {
+  enabled: boolean;
+  /** Pin one Nym exit (IPR) by its address. Otherwise Nym picks one. */
+  preferredIpr?: string;
+  /** Lower latency, less protection against traffic analysis. Off by default. */
+  fast: boolean;
+  /** How long to wait for the tunnel to come up, in milliseconds. */
+  setupTimeoutMs: number;
+}
+
+const ON = new Set(["on", "true", "1", "yes"]);
+const OFF = new Set(["", "off", "false", "0", "no"]);
+
+/** Reads NYM (on or off, default off), NYM_IPR, NYM_FAST and NYM_SETUP_TIMEOUT_MS. */
+export function nymSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): NymSettings {
+  const raw = (env.NYM ?? "").trim().toLowerCase();
+  if (!ON.has(raw) && !OFF.has(raw)) throw new Error(`NYM must be on or off, not "${env.NYM}".`);
+  const fast = (env.NYM_FAST ?? "").trim().toLowerCase();
+  const timeout = Number(env.NYM_SETUP_TIMEOUT_MS || 120_000);
+  if (!Number.isFinite(timeout) || timeout < 1000) throw new Error("NYM_SETUP_TIMEOUT_MS must be at least 1000.");
+  return {
+    enabled: ON.has(raw),
+    preferredIpr: env.NYM_IPR?.trim() || undefined,
+    fast: ON.has(fast),
+    setupTimeoutMs: timeout,
+  };
+}
+
+// Minimal shapes of the axios that ships inside Hinkal's SDK (not a direct dependency of ours).
+type AxiosRequestConfig = Record<string, unknown>;
+interface AxiosLike {
+  create(config: Record<string, unknown>): {
+    get(url: string, config?: AxiosRequestConfig): Promise<{ data: unknown }>;
+    post(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<{ data: unknown }>;
+    put(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<{ data: unknown }>;
+    patch(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<{ data: unknown }>;
+    delete(url: string, config?: AxiosRequestConfig): Promise<{ data: unknown }>;
+  };
+  defaults: { adapter?: unknown; env?: Record<string, unknown> };
+}
+
+interface HinkalHttpClient {
+  get(url: string, config?: AxiosRequestConfig): Promise<unknown>;
+  post(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<unknown>;
+  put(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<unknown>;
+  patch(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<unknown>;
+  delete(url: string, config?: AxiosRequestConfig): Promise<unknown>;
+}
+
+/** Hinkal's swappable HTTP client and its copy of axios, loaded from @hinkal/common 0.4.1. */
+export function hinkalHttp() {
+  const sdkDir = dirname(require.resolve("@hinkal/common"));
+  const sdkRequire = createRequire(join(sdkDir, "index.cjs"));
+  const mod = sdkRequire(join(sdkDir, "common/src/data-structures/http/HttpClient.cjs")) as {
+    httpClient?: { setHttpClient(c: HinkalHttpClient): void };
+  };
+  if (typeof mod.httpClient?.setHttpClient !== "function") {
+    throw new Error("Hinkal's SDK changed: its HTTP client can't be replaced, so Nym can't carry its calls.");
+  }
+  return { httpClient: mod.httpClient, axios: sdkRequire("axios") as AxiosLike };
+}
+
+/**
+ * Sends every ethers JSON-RPC call and every Hinkal SDK API call in this process through the
+ * given functions. Call it before the first network call; it can run before or after the SDK loads.
+ */
+export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn) {
+  FetchRequest.registerGetUrl(getUrl);
+  const { httpClient, axios } = hinkalHttp();
+  const env = { fetch: fetchFn, Request, Response };
+  const viaNym = axios.create({ adapter: "fetch", env });
+  httpClient.setHttpClient({
+    get: async (url, config) => (await viaNym.get(url, config)).data,
+    post: async (url, data, config) => (await viaNym.post(url, data, config)).data,
+    put: async (url, data, config) => (await viaNym.put(url, data, config)).data,
+    patch: async (url, data, config) => (await viaNym.patch(url, data, config)).data,
+    delete: async (url, config) => (await viaNym.delete(url, config)).data,
+  });
+  axios.defaults.adapter = "fetch";
+  axios.defaults.env = { ...axios.defaults.env, ...env };
+}
+
+export interface NymTunnel {
+  fetch: FetchFn;
+  getUrl: GetUrlFn;
+  /** Milliseconds the tunnel took to come up. */
+  setupMs: number;
+  stop(): Promise<void>;
+}
+
+/** Brings up the Nym tunnel. Node.js 22 or later. One tunnel per process. */
+export async function startNym(s: NymSettings): Promise<NymTunnel> {
+  const nym = await import("@nymproject/mix-fetch");
+  const t0 = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Nym's tunnel didn't come up within ${s.setupTimeoutMs / 1000} s.`)), s.setupTimeoutMs);
+  });
+  try {
+    await Promise.race([
+      nym.setupMixTunnel({
+        preferredIpr: s.preferredIpr,
+        disablePoissonTraffic: s.fast,
+        disableCoverTraffic: s.fast,
+      }),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return {
+    fetch: nym.mixFetch as FetchFn,
+    getUrl: nym.mixGetUrl as unknown as GetUrlFn,
+    setupMs: Date.now() - t0,
+    stop: () => nym.disconnectMixTunnel(),
+  };
+}
+
+/**
+ * The on/off switch. With NYM=on it brings the tunnel up and routes the agent's traffic through
+ * it, and fails rather than fall back to direct connections. With NYM=off it does nothing.
+ */
+export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<NymTunnel | null> {
+  const s = nymSettingsFromEnv(env);
+  if (!s.enabled) return null;
+  const tunnel = await startNym(s);
+  routeTraffic(tunnel.fetch, tunnel.getUrl);
+  return tunnel;
+}

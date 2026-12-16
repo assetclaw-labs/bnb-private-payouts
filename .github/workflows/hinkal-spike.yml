@@ -25,6 +25,10 @@ on:
         description: "Make the zero-knowledge proofs on the runner instead of Hinkal's server"
         type: boolean
         default: true
+      nym:
+        description: "Send the RPC and Hinkal calls through Nym's mixnet"
+        type: boolean
+        default: false
       confirm:
         description: "Type SEND to allow a send mode to move funds"
         required: false
@@ -59,6 +63,7 @@ jobs:
           AMOUNT_EACH: ${{ inputs.amount_each }}
           PROVE_LOCALLY: ${{ inputs.prove_locally }}
           CONFIRM: ${{ inputs.confirm }}
+          NYM: ${{ inputs.nym && 'on' || 'off' }}
         run: npm run spike
       - name: Keep the run summary
         if: always()

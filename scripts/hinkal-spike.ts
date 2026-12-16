@@ -6,7 +6,8 @@
 //   MODE=shield-withdraw  Path B: shield into this wallet's private balance, then one withdrawal each.
 //
 // Env: BSC_TEST_KEY (required, a throwaway wallet), BSC_RPC_URL, RECIPIENTS, AMOUNT_EACH (USDT),
-// PROVE_LOCALLY (default true), CONFIRM (must be "SEND" for either send mode).
+// PROVE_LOCALLY (default true), CONFIRM (must be "SEND" for either send mode),
+// NYM (on or off, default off: on sends the RPC and Hinkal API calls through Nym's mixnet).
 // The key is never printed or written anywhere.
 
 import { appendFileSync, writeFileSync } from "node:fs";
@@ -24,6 +25,7 @@ import {
   type SendResult,
 } from "../src/hinkal.ts";
 import { formatAmount, grossNeeded, makePlan, PlanError } from "../src/plan.ts";
+import { useNymIfOn } from "../src/nym.ts";
 
 const { ethers } = createRequire(import.meta.url)("ethers") as typeof EthersNs;
 
@@ -65,6 +67,9 @@ async function main() {
   log(`- Test wallet: ${address}`);
   log(`- Hinkal contract (from the SDK): ${HINKAL_BSC.hinkal}`);
   log(`- Proofs made: ${proveRemotely ? "in Hinkal's enclave" : "on this machine"}`);
+
+  const tunnel = await useNymIfOn();
+  log(`- Network: ${tunnel ? `through Nym's mixnet (tunnel up in ${(tunnel.setupMs / 1000).toFixed(1)} s)` : "direct"}`);
 
   const s = await connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely });
   const [pub, priv, ready] = await Promise.all([publicBalances(s), privateUsdtBalance(s), readiness(s)]);

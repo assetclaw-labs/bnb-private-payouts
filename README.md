@@ -5,8 +5,10 @@ list of people in USDT on BNB Chain through Hinkal's shielded pool, so the payer
 recipients aren't linked on-chain. The agent's spending rules come from AssetClaw's
 [agent budget vault](https://github.com/assetclaw-labs/agent-budget-vault).
 
-So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), and the
-payout module and agent tools that pay from the vault (week 2).
+So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), the payout
+module and agent tools that pay from the vault (week 2), the vault on BNB Chain's test network
+(week 3, in the vault repo), and an on/off setting that sends the agent's own traffic through
+Nym's mixnet (week 4).
 
 ## How the money moves
 
@@ -38,7 +40,8 @@ Before any money moves, the payout is refused unless all of these hold:
 - The agent wallet holds at least 0.0005 BNB for gas.
 
 Settings come from the environment: `AGENT_PRIVATE_KEY` (the agent's key, never the owner's),
-`VAULT_ADDRESS`, `RECIPIENT_LIST`, and optionally `PAYOUT_STORE`, `BSC_RPC_URL` and `PROVE_LOCALLY`.
+`VAULT_ADDRESS`, `RECIPIENT_LIST`, and optionally `PAYOUT_STORE`, `BSC_RPC_URL`, `PROVE_LOCALLY`
+and `NYM` (see below).
 
 ### The owner's recipient list
 
@@ -63,11 +66,48 @@ two children smaller first, and an odd node moves up unchanged.
 - With `PROVE_LOCALLY=true` (the default) the zero-knowledge proofs are made on the machine running
   the script, not on Hinkal's server.
 - Hinkal screens deposit addresses (Merkle Science). There is no KYC.
-- Hinkal charges 0.25% on withdrawals and payouts, plus gas. Deposits are free.
+- Hinkal's fee for a USDT payout on BNB Chain, read by the check run on December 16, 2026: a flat
+  0.0196 USDT per payout and 0% on top, plus gas. The SDK reads the current fee before each payout.
 - Hinkal's own BNB contract is `0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4`, read from the SDK.
 
 Custody: this uses Hinkal's SDK, so the key stays with whoever runs the script. Hinkal's MCP server
 and wallet-as-a-service are custodial and aren't used here.
+
+## Nym: hiding the agent's own address (optional)
+
+Hinkal hides who paid whom on-chain. It doesn't hide the agent's internet address: the RPC node
+and Hinkal's servers see every request the agent makes, from one IP, and could tie them together.
+With `NYM=on`, the agent sends those requests through [Nym's mixnet](https://nym.com) instead:
+
+| `NYM` | Who can see what |
+| --- | --- |
+| `off` (default) | Chain observers can't link payer and recipients. The RPC node and Hinkal's servers see the agent's IP address. |
+| `on` | The same, and the RPC node and Hinkal's servers see a Nym exit, not the agent's address or where it connects from. |
+
+What goes through Nym when it's on: every JSON-RPC call (the agent's own ethers calls and the
+Hinkal SDK's, which share one copy of ethers), and every call to Hinkal's API and relayer,
+including the call that hands the relayer the payout schedule. It uses Nym's
+[`@nymproject/mix-fetch`](https://www.npmjs.com/package/@nymproject/mix-fetch) 3.1.2 (Node.js 22
+or later). If the tunnel can't come up, the agent stops rather than fall back to direct connections.
+
+Other settings: `NYM_FAST=on` turns off cover traffic for lower latency and less protection
+against traffic analysis; `NYM_IPR` pins one Nym exit; `NYM_SETUP_TIMEOUT_MS` (default 120000).
+
+Not covered yet: when proofs are made locally (`PROVE_LOCALLY`, the default), Hinkal's SDK downloads
+its circuit files in a separate worker thread with its own HTTP client, so those downloads go
+direct to Hinkal. They are the same public files for every user and carry no payout data, but
+Hinkal could see the agent's address at that moment.
+
+### Checking that it works
+
+Actions > Nym routing check > Run workflow. It needs no secrets and sends nothing. It runs the
+agent's read-only calls twice in one process, first direct and then through Nym: an IP echo, BNB
+Chain's latest block, and a Hinkal sign-in with a brand-new empty wallet that reads today's fee. It
+logs every direct connection the process opens, and fails if any of those calls reaches the RPC,
+Hinkal or the IP service directly while Nym is on. The run summary has the timings side by side,
+and `nym-check.json` keeps the full log.
+
+The Hinkal BNB test workflow also has a `nym` switch, so a real payout can run through Nym.
 
 ## Run it
 
@@ -91,11 +131,13 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 BSC_TEST_KEY=... MODE=check npm run spike
+NYM=on BSC_TEST_KEY=... MODE=check npm run spike
+npm run nym-check
 ```
 
 ## Next
 
-- Week 3: vault deploy on BNB and a real run paying 3 to 5 wallets.
-- Stretch: route the agent's own network traffic through Nym, with an on/off setting.
+- A real run on BNB Chain mainnet paying 3 to 5 wallets, with and without Nym.
+- A demo page and video for the hackathon entry.
 
 MIT licensed.

@@ -9,6 +9,7 @@
 //   PAYOUT_STORE       where finished payouts are recorded (default ./payouts.json)
 //   BSC_RPC_URL        optional; a public BSC RPC by default
 //   PROVE_LOCALLY      "false" to let Hinkal's server make the proofs; local by default
+//   NYM                "on" sends the agent's RPC and Hinkal calls through Nym's mixnet; off by default
 //
 // The server can't change the vault's limits, its recipient lists or withdraw from it.
 
@@ -25,6 +26,7 @@ import { formatAmount } from "./plan.ts";
 import { parseList, RecipientListError } from "./recipients.ts";
 import { fileStore } from "./store.ts";
 import { ethersVault } from "./vault.ts";
+import { useNymIfOn } from "./nym.ts";
 
 const require = createRequire(import.meta.url);
 const { ethers } = require("ethers") as typeof EthersNs;
@@ -134,6 +136,8 @@ export function depsFromEnv(env = process.env): () => Promise<PayoutDeps> {
         throw new Error("Set AGENT_PRIVATE_KEY, VAULT_ADDRESS and RECIPIENT_LIST.");
       if (!ethers.isAddress(VAULT_ADDRESS)) throw new Error("VAULT_ADDRESS is not an address.");
       const list = parseList(JSON.parse(await readFile(RECIPIENT_LIST, "utf8")));
+      // NYM=on: the agent's RPC and Hinkal calls go through Nym's mixnet. It fails rather than go direct.
+      await useNymIfOn(env);
       const session = await connect({
         rpcUrl: env.BSC_RPC_URL || DEFAULT_BSC_RPC,
         privateKey: AGENT_PRIVATE_KEY,

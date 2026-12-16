@@ -1,7 +1,7 @@
 {
   "name": "@assetclaw/bnb-private-payouts",
-  "version": "0.2.0",
-  "description": "An AI agent pays a list of people from its capped budget vault on BNB Chain, privately, through Hinkal.",
+  "version": "0.3.0",
+  "description": "An AI agent pays a list of people from its capped budget vault on BNB Chain, privately, through Hinkal, with its own traffic optionally sent through Nym.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -13,11 +13,13 @@
     "test": "node --test test/*.test.ts",
     "spike": "node scripts/hinkal-spike.ts",
     "mcp": "node src/mcp.ts",
-    "make-list": "node scripts/make-recipient-list.ts"
+    "make-list": "node scripts/make-recipient-list.ts",
+    "nym-check": "node scripts/nym-check.ts"
   },
   "dependencies": {
     "@hinkal/common": "0.4.1",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@nymproject/mix-fetch": "3.1.2",
     "ethers": "6.17.0",
     "zod": "4.6.7"
   },

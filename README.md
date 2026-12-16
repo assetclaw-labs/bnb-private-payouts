@@ -5,7 +5,8 @@ list of people in USDT on BNB Chain through Hinkal's shielded pool, so the payer
 recipients aren't linked on-chain. The agent's spending rules come from AssetClaw's
 [agent budget vault](https://github.com/assetclaw-labs/agent-budget-vault).
 
-This folder is week 1: a small script that proves Hinkal works on BNB with a few dollars.
+So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), and the
+payout module and agent tools that pay from the vault (week 2).
 
 ## How the money moves
 
@@ -17,6 +18,42 @@ This folder is week 1: a small script that proves Hinkal works on BNB with a few
 Why not pay into Hinkal straight from the vault contract: Hinkal's SDK binds a deposit to the
 wallet that signs it, so the agent's own wallet is the signer. The worst case if the agent goes
 wrong is one day of the vault's cap.
+
+## Agent tools
+
+`npm run mcp` starts an MCP server with two tools:
+
+| Tool | What it does |
+| --- | --- |
+| `pay_privately` | Pays up to 20 wallets on the owner's private list. Each wallet gets exactly its amount and Hinkal's fee is added on top. `dry_run: true` shows the cost and any rule that would stop it, and sends nothing. `spread_minutes` lets Hinkal's relayer pay the wallets at different times. |
+| `payout_status` | Shows a payout by its order id or schedule id, and how far Hinkal has got. |
+
+Before any money moves, the payout is refused unless all of these hold:
+
+- Every wallet is on the owner's private recipient list, and that list hashes to the vault's
+  `privateRecipientsRoot`. No recipient address is stored on-chain.
+- What the vault must pay the agent is within the agent's cap per payment, what is left of its
+  daily cap, and the vault's balance. The vault is not paused and the agent hasn't expired.
+- The agent's own wallet is on the vault's on-chain list, since the vault pays it first.
+- The agent wallet holds at least 0.0005 BNB for gas.
+
+Settings come from the environment: `AGENT_PRIVATE_KEY` (the agent's key, never the owner's),
+`VAULT_ADDRESS`, `RECIPIENT_LIST`, and optionally `PAYOUT_STORE`, `BSC_RPC_URL` and `PROVE_LOCALLY`.
+
+### The owner's recipient list
+
+```
+npm run make-list -- recipients.json 0xWallet1:Alice 0xWallet2:Bob
+```
+
+This gives each wallet a random salt, writes the list for the agent, and prints the root. The
+owner sets that root on the vault with `setPrivateRecipientsRoot`, an owner action that waits 48
+hours like the vault's other list changes. Keep `recipients.json` and `payouts.json` private:
+together they show who was paid. Each payout record keeps `keccak256(orderId, recipientsRoot)`,
+so the owner can check later, with the salts, that every payout went to listed wallets.
+
+Leaf: `keccak256(abi.encode(address, bytes32 salt))`. Leaves are sorted, each parent hashes its
+two children smaller first, and an odd node moves up unchanged.
 
 ## What stays private and what doesn't
 
@@ -58,7 +95,6 @@ BSC_TEST_KEY=... MODE=check npm run spike
 
 ## Next
 
-- Week 2: payout module and agent tools (`pay_privately`, `payout_status`).
 - Week 3: vault deploy on BNB and a real run paying 3 to 5 wallets.
 - Stretch: route the agent's own network traffic through Nym, with an on/off setting.
 

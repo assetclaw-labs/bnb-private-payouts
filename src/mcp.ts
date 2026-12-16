@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// MCP server that lets an AI agent pay a list of wallets privately on BNB Smart Chain, from
+// the owner's AgentBudgetVault, through Hinkal.
+//
+// Configuration comes from the environment:
+//   AGENT_PRIVATE_KEY  the agent's own key, not the owner's; the vault caps what it can take
+//   VAULT_ADDRESS      the owner's vault on BNB Smart Chain
+//   RECIPIENT_LIST     path to the owner's private recipient list (JSON with salts)
+//   PAYOUT_STORE       where finished payouts are recorded (default ./payouts.json)
+//   BSC_RPC_URL        optional; a public BSC RPC by default
+//   PROVE_LOCALLY      "false" to let Hinkal's server make the proofs; local by default
+//
+// The server can't change the vault's limits, its recipient lists or withdraw from it.
+
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import type * as EthersNs from "ethers";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { DEFAULT_BSC_RPC, MAX_PAYOUT_RECIPIENTS, MAX_SPREAD_MINUTES, USDT_BSC } from "./config.ts";
+import { connect, hinkalPort } from "./hinkal.ts";
+import { type PayoutDeps, PayoutError, payPrivately, quotePayout } from "./payout.ts";
+import { formatAmount } from "./plan.ts";
+import { parseList, RecipientListError } from "./recipients.ts";
+import { fileStore } from "./store.ts";
+import { ethersVault } from "./vault.ts";
+
+const require = createRequire(import.meta.url);
+const { ethers } = require("ethers") as typeof EthersNs;
+
+const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "an 0x address");
+const amount = z.string().regex(/^\d+(\.\d+)?$/, "an amount like 12.5");
+
+const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
+const failure = (s: string) => ({ content: [{ type: "text" as const, text: s }], isError: true });
+
+async function guarded(fn: () => Promise<string>) {
+  try {
+    return text(await fn());
+  } catch (e) {
+    if (e instanceof PayoutError) return failure(`Not paid: ${e.message}`);
+    if (e instanceof RecipientListError) return failure(`Recipient list problem: ${e.message}`);
+    const msg = e instanceof Error ? (e as { shortMessage?: string }).shortMessage ?? e.message : String(e);
+    return failure(`Failed: ${msg}`);
+  }
+}
+
+const json = (v: unknown) =>
+  JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2);
+
+export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
+  const server = new McpServer({ name: "bnb-private-payouts", version: "0.2.0" });
+
+  server.registerTool(
+    "pay_privately",
+    {
+      title: "Pay wallets privately",
+      description:
+        `Pays up to ${MAX_PAYOUT_RECIPIENTS} wallets on the owner's private list in USDT on BNB Smart Chain, from the owner's vault, through Hinkal's shielded pool, so the payer and the recipients aren't linked on-chain. ` +
+        "Amounts are whole USDT (for example 12.5), and each wallet gets exactly its amount; Hinkal's fee is added on top. " +
+        "Use dry_run first: it shows the cost and any rule that would stop the payout, and sends nothing.",
+      inputSchema: {
+        payments: z
+          .array(z.object({ to: address, amount }))
+          .min(1)
+          .max(MAX_PAYOUT_RECIPIENTS),
+        order_id: z.string().min(1).max(100).optional().describe("Your own id for this payout; one payout per id"),
+        spread_minutes: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_SPREAD_MINUTES)
+          .optional()
+          .describe("Let Hinkal pay the wallets at different times within this many minutes"),
+        dry_run: z.boolean().default(false).describe("True: check and price only, send nothing"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    ({ payments, order_id, spread_minutes, dry_run }) =>
+      guarded(async () => {
+        const deps = await getDeps();
+        const req = { payments, orderId: order_id, spreadMinutes: spread_minutes };
+        const d = deps.token.decimals;
+        const f = (v: bigint) => `${formatAmount(v, d)} ${deps.token.symbol}`;
+        if (dry_run) {
+          const q = await quotePayout(deps, req);
+          return json({
+            ok: q.problems.length === 0,
+            problems: q.problems,
+            orderId: q.orderId,
+            wallets: q.payments.length,
+            recipientsGet: f(q.total),
+            costWithFees: f(q.gross),
+            agentAlreadyHolds: f(q.agentBalance),
+            takenFromVault: f(q.pullFromVault),
+            leftInVaultToday: f(q.budget.available),
+            hinkalFee: { flatPerWallet: f(q.fee.flatFee), percent: Number(q.fee.variableRate) / 100 },
+          });
+        }
+        const r = await payPrivately(deps, req);
+        return json({ paid: true, ...r, bscscan: `https://bscscan.com/tx/${r.depositTxHash}` });
+      }),
+  );
+
+  server.registerTool(
+    "payout_status",
+    {
+      title: "Check a private payout",
+      description: "Shows a payout made with pay_privately and how far Hinkal's relayer has got paying it.",
+      inputSchema: { id: z.string().min(1).describe("The order id, or the schedule id pay_privately returned") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ id }) =>
+      guarded(async () => {
+        const deps = await getDeps();
+        const r = await deps.store.get(id);
+        if (!r) return `No payout found for ${id}.`;
+        const status = await deps.hinkal.status(r.scheduleId);
+        return json({ ...r, hinkal: status });
+      }),
+  );
+
+  return server;
+}
+
+/** Builds the real dependencies once, on the first tool call, so the server starts fast. */
+export function depsFromEnv(env = process.env): () => Promise<PayoutDeps> {
+  let pending: Promise<PayoutDeps> | undefined;
+  return () =>
+    (pending ??= (async () => {
+      const { AGENT_PRIVATE_KEY, VAULT_ADDRESS, RECIPIENT_LIST } = env;
+      if (!AGENT_PRIVATE_KEY || !VAULT_ADDRESS || !RECIPIENT_LIST)
+        throw new Error("Set AGENT_PRIVATE_KEY, VAULT_ADDRESS and RECIPIENT_LIST.");
+      if (!ethers.isAddress(VAULT_ADDRESS)) throw new Error("VAULT_ADDRESS is not an address.");
+      const list = parseList(JSON.parse(await readFile(RECIPIENT_LIST, "utf8")));
+      const session = await connect({
+        rpcUrl: env.BSC_RPC_URL || DEFAULT_BSC_RPC,
+        privateKey: AGENT_PRIVATE_KEY,
+        proveRemotely: (env.PROVE_LOCALLY ?? "true").toLowerCase() === "false",
+      });
+      return {
+        vault: ethersVault(VAULT_ADDRESS, session.wallet),
+        hinkal: hinkalPort(session),
+        list,
+        store: fileStore(env.PAYOUT_STORE || "payouts.json"),
+        token: { address: USDT_BSC.address, symbol: USDT_BSC.symbol, decimals: USDT_BSC.decimals },
+      };
+    })().catch((e) => {
+      pending = undefined;
+      throw e;
+    }));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const server = createServer(depsFromEnv());
+  await server.connect(new StdioServerTransport());
+}

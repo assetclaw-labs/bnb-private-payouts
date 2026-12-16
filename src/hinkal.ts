@@ -130,3 +130,27 @@ export async function sendViaShield(
 export async function scheduleStatus(s: Session, scheduleId: string) {
   return s.hinkal.checkSendTransactionStatus(scheduleId);
 }
+
+/** The payout flow's view of Hinkal and the agent wallet (see payout.ts). */
+export function hinkalPort(s: Session) {
+  return {
+    agentAddress: s.wallet.address,
+    async fee() {
+      const f = await s.hinkal.getFeeStructure(BSC_CHAIN_ID, USDT_BSC.address, [USDT_BSC.address], ExternalActionId.Transact);
+      return { flatFee: f.flatFee, variableRate: f.variableRate };
+    },
+    async agentTokenBalance() {
+      return (await publicBalances(s)).usdt;
+    },
+    async agentGasBalance() {
+      return s.provider.getBalance(s.wallet.address);
+    },
+    async depositAndPay(amounts: bigint[], recipients: string[], completeBy?: number) {
+      const r = await s.hinkal.depositAndWithdraw(BSC_CHAIN_ID, USDT_BSC.address, amounts, recipients, completeBy);
+      return { depositTxHash: r.depositTxHash, scheduleId: r.scheduleId };
+    },
+    async status(scheduleId: string) {
+      return s.hinkal.checkSendTransactionStatus(scheduleId);
+    },
+  };
+}

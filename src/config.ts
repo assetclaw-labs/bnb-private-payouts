@@ -28,3 +28,12 @@ export const MAX_TEST_TOTAL_USDT = 10;
 
 /** Most recipients one test run may pay. */
 export const MAX_RECIPIENTS = 5;
+
+/** Most wallets one private payout may pay (the vault's design allows up to 20 per payout). */
+export const MAX_PAYOUT_RECIPIENTS = 20;
+
+/** BNB the agent wallet should hold for gas before a payout: 0.0005 BNB, in wei. */
+export const MIN_GAS_WEI = 500_000_000_000_000n;
+
+/** Longest a payout may be spread over, so Hinkal's relayer pays recipients at different times. */
+export const MAX_SPREAD_MINUTES = 24 * 60;

@@ -101,12 +101,18 @@ function ceilDiv(a: bigint, b: bigint): bigint {
 }
 
 /**
- * What the wallet needs so each recipient gets exactly amountEach: the same gross-up the
- * Hinkal SDK uses (calculateGrossUtxoAmounts in @hinkal/common 0.4.1).
- * variableRate is in basis points (25 = 0.25%); flatFee is per payout, in the sent token.
+ * What one payout costs so its recipient gets exactly `amount`: the same gross-up the Hinkal
+ * SDK uses (calculateGrossUtxoAmounts in @hinkal/common 0.4.1). variableRate is in basis
+ * points (25 = 0.25%); flatFee is per payout, in the sent token.
  */
-export function grossNeeded(plan: PayoutPlan, fee: { flatFee: bigint; variableRate: bigint }): bigint {
+export function grossFor(amount: bigint, fee: { flatFee: bigint; variableRate: bigint }): bigint {
   if (fee.variableRate < 0n || fee.variableRate >= BPS) throw new PlanError("Fee rate out of range.");
-  const variable = plan.amountEach > 0n && fee.variableRate > 0n ? ceilDiv(plan.amountEach * fee.variableRate, BPS - fee.variableRate) : 0n;
-  return (plan.amountEach + variable + fee.flatFee) * BigInt(plan.recipients.length);
+  if (fee.flatFee < 0n) throw new PlanError("Flat fee out of range.");
+  const variable = amount > 0n && fee.variableRate > 0n ? ceilDiv(amount * fee.variableRate, BPS - fee.variableRate) : 0n;
+  return amount + variable + fee.flatFee;
+}
+
+/** What the wallet needs so each recipient of the plan gets exactly amountEach. */
+export function grossNeeded(plan: PayoutPlan, fee: { flatFee: bigint; variableRate: bigint }): bigint {
+  return grossFor(plan.amountEach, fee) * BigInt(plan.recipients.length);
 }

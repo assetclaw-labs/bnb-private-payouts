@@ -1,0 +1,24 @@
+{
+  "name": "@assetclaw/bnb-private-payouts",
+  "version": "0.1.0",
+  "description": "An AI agent pays a list of people from its capped budget vault on BNB Chain, privately, through Hinkal.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "spike": "node scripts/hinkal-spike.ts"
+  },
+  "dependencies": {
+    "@hinkal/common": "0.4.1",
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "6.0.2"
+  }
+}

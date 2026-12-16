@@ -1,0 +1,69 @@
+name: Hinkal BNB test
+
+# Manual only. Run mode "check" first: it reads balances and Hinkal's fee and sends nothing.
+# The send modes move real USDT on BNB Chain from the test wallet whose key is in the
+# BSC_TEST_KEY secret, and only when "confirm" is typed as SEND. Use a new wallet
+# holding a few dollars, never a main wallet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check (no sends), send (Hinkal schedule path) or shield-withdraw"
+        type: choice
+        options: [check, send, shield-withdraw]
+        default: check
+      recipients:
+        description: "Comma-separated 0x addresses (send modes only, up to 5)"
+        required: false
+        default: ""
+      amount_each:
+        description: "USDT per recipient, e.g. 1 (total capped at 10)"
+        required: false
+        default: "1"
+      prove_locally:
+        description: "Make the zero-knowledge proofs on the runner instead of Hinkal's server"
+        type: boolean
+        default: true
+      confirm:
+        description: "Type SEND to allow a send mode to move funds"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hinkal-spike
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - name: Run the Hinkal test
+        env:
+          BSC_TEST_KEY: ${{ secrets.BSC_TEST_KEY }}
+          BSC_RPC_URL: ${{ vars.BSC_RPC_URL }}
+          MODE: ${{ inputs.mode }}
+          RECIPIENTS: ${{ inputs.recipients }}
+          AMOUNT_EACH: ${{ inputs.amount_each }}
+          PROVE_LOCALLY: ${{ inputs.prove_locally }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: npm run spike
+      - name: Keep the run summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-summary
+          path: run-summary.json
+          if-no-files-found: ignore

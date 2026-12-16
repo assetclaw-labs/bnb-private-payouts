@@ -1,0 +1,135 @@
+// Week 1 test: can a self-custodied wallet pay a few people privately through Hinkal on
+// BNB Smart Chain mainnet?
+//
+//   MODE=check            read-only: sign in to Hinkal, show balances and today's fee. Sends nothing.
+//   MODE=send             Path A: one deposit, Hinkal's relayer pays each recipient on a schedule.
+//   MODE=shield-withdraw  Path B: shield into this wallet's private balance, then one withdrawal each.
+//
+// Env: BSC_TEST_KEY (required, a throwaway wallet), BSC_RPC_URL, RECIPIENTS, AMOUNT_EACH (USDT),
+// PROVE_LOCALLY (default true), CONFIRM (must be "SEND" for either send mode).
+// The key is never printed or written anywhere.
+
+import { appendFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import type * as EthersNs from "ethers";
+import { BSC_CHAIN_ID, DEFAULT_BSC_RPC, HINKAL_BSC, USDT_BSC } from "../src/config.ts";
+import {
+  connect,
+  privateUsdtBalance,
+  publicBalances,
+  readiness,
+  scheduleStatus,
+  sendViaSchedule,
+  sendViaShield,
+  type SendResult,
+} from "../src/hinkal.ts";
+import { formatAmount, grossNeeded, makePlan, PlanError } from "../src/plan.ts";
+
+const { ethers } = createRequire(import.meta.url)("ethers") as typeof EthersNs;
+
+const MIN_BNB_FOR_GAS = ethers.parseEther("0.0005");
+const SCAN = "https://bscscan.com/tx/";
+
+const lines: string[] = [];
+function log(line = "") {
+  console.log(line);
+  lines.push(line);
+}
+
+function finish(summary: Record<string, unknown>, code: number): never {
+  writeFileSync("run-summary.json", JSON.stringify(summary, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+  process.exit(code);
+}
+
+async function main() {
+  const key = process.env.BSC_TEST_KEY?.trim();
+  if (!key) throw new PlanError("BSC_TEST_KEY is not set. Add it as a GitHub secret for the test wallet.");
+  const address = new ethers.Wallet(key).address;
+
+  const plan = makePlan({
+    mode: process.env.MODE,
+    recipients: process.env.RECIPIENTS,
+    amountEach: process.env.AMOUNT_EACH,
+    decimals: USDT_BSC.decimals,
+    self: address,
+  });
+  if (plan.mode !== "check" && process.env.CONFIRM !== "SEND") {
+    throw new PlanError('A send needs CONFIRM set to SEND. Run MODE=check first.');
+  }
+
+  const proveRemotely = (process.env.PROVE_LOCALLY ?? "true").toLowerCase() === "false";
+  const fmt = (v: bigint) => formatAmount(v, USDT_BSC.decimals);
+
+  log(`## Hinkal on BNB Chain: ${plan.mode}`);
+  log(`- Test wallet: ${address}`);
+  log(`- Hinkal contract (from the SDK): ${HINKAL_BSC.hinkal}`);
+  log(`- Proofs made: ${proveRemotely ? "in Hinkal's enclave" : "on this machine"}`);
+
+  const s = await connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely });
+  const [pub, priv, ready] = await Promise.all([publicBalances(s), privateUsdtBalance(s), readiness(s)]);
+
+  log(`- Hinkal supports BNB Chain: ${ready.chainSupported ? "yes" : "no"}`);
+  log(`- Receive addresses on BNB Chain: ${ready.receiveAddressSupported ? "yes" : "no"}`);
+  log(`- Public balance: ${ethers.formatEther(pub.bnb)} BNB, ${fmt(pub.usdt)} USDT`);
+  log(`- Private (Hinkal) balance: ${fmt(priv)} USDT`);
+  if (ready.fee) {
+    log(`- Fee today: flat ${fmt(ready.fee.flatFee)} USDT per payout + ${Number(ready.fee.variableRate) / 100}%`);
+  } else {
+    log(`- Fee lookup failed: ${ready.feeError}`);
+  }
+
+  const summary: Record<string, unknown> = { mode: plan.mode, wallet: address, chainId: BSC_CHAIN_ID, publicBalances: pub, privateUsdt: priv, readiness: ready };
+
+  if (plan.mode === "check") {
+    log("");
+    log("Nothing was sent.");
+    finish(summary, ready.chainSupported ? 0 : 1);
+  }
+
+  if (!ready.chainSupported) throw new Error("Hinkal does not list BNB Chain for this wallet. Nothing was sent.");
+  if (!ready.fee) throw new Error("Couldn't read Hinkal's fee, so nothing was sent.");
+  const gross = grossNeeded(plan, ready.fee);
+  log("");
+  log(`Paying ${plan.recipients.length} wallet(s) ${fmt(plan.amountEach)} USDT each; about ${fmt(gross)} USDT with fees.`);
+  if (pub.bnb < MIN_BNB_FOR_GAS) throw new Error(`The wallet needs at least ${ethers.formatEther(MIN_BNB_FOR_GAS)} BNB for gas. Nothing was sent.`);
+  // Small margin for a fee that moves between quote and send.
+  if (pub.usdt < gross + gross / 50n) throw new Error(`The wallet needs about ${fmt(gross + gross / 50n)} USDT. Nothing was sent.`);
+
+  let result: SendResult;
+  try {
+    result = plan.mode === "send" ? await sendViaSchedule(s, plan) : await sendViaShield(s, plan, ready.fee);
+  } catch (e) {
+    log(`The send failed: ${(e as Error).message}`);
+    log("Check the wallet on BscScan before running again; a deposit may have gone through.");
+    finish({ ...summary, error: (e as Error).message }, 1);
+  }
+  summary.result = result;
+  log(`- Deposit: ${SCAN}${result.depositTxHash}`);
+  for (const h of result.withdrawTxHashes) log(`- Payout: ${SCAN}${h}`);
+
+  if (result.scheduleId) {
+    log(`- Hinkal schedule: ${result.scheduleId}`);
+    const deadline = Date.now() + 15 * 60_000;
+    let last = "";
+    while (Date.now() < deadline) {
+      const st = await scheduleStatus(s, result.scheduleId);
+      const states = st.transactions.map((t) => t.status);
+      last = states.join(", ");
+      if (states.every((x) => x === "completed" || x === "failed" || x === "deposit_failed")) {
+        for (const t of st.transactions) log(`- Payout ${t.status}: ${t.txHash ? SCAN + t.txHash : "no transaction"}`);
+        summary.schedule = st;
+        finish(summary, states.every((x) => x === "completed") ? 0 : 1);
+      }
+      await new Promise((r) => setTimeout(r, 20_000));
+    }
+    log(`- Still running after 15 minutes: ${last}. Hinkal may pay later; check BscScan.`);
+  }
+  finish(summary, 0);
+}
+
+main().catch((e) => {
+  const msg = e instanceof PlanError ? e.message : `Stopped: ${(e as Error).message}`;
+  log(msg);
+  finish({ error: msg }, 1);
+});

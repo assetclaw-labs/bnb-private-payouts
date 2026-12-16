@@ -116,8 +116,8 @@ keeps them in `HINKAL_CIRCUITS_DIR` (default `./hinkal-circuits`) and hands the 
 copies, so no proof file is fetched at payment time.
 
 The files are a one-time setup download, done directly, the same way `npm ci` downloads the SDK.
-Through Nym they are far too slow: one circuit (40.7 MB) took 3.3 s direct and didn't finish in
-15 minutes through Nym. Downloading them at setup tells Hinkal only that some address installed
+Through Nym they don't work in practice: one circuit (40.7 MB) took about 3 s direct, didn't finish
+in 15 minutes through Nym, and in a later run no bytes arrived in two minutes. Downloading them at setup tells Hinkal only that some address installed
 its files, not when or what the agent pays.
 
 ```
@@ -163,6 +163,10 @@ directory and gateway.
 Run 2 (with the proof-file download): every call went through Nym and nothing leaked, but the
 proof files didn't finish through Nym in 15 minutes (3.3 s direct), so the check failed. That is
 why they are now a direct setup download.
+
+Run 3: the same, and through Nym no bytes of a proof file arrived in two minutes (3.0 s direct for
+both files). The proof-file row is now for information only and doesn't fail the check; every
+other call went through Nym with no leaks.
 
 The Hinkal BNB test workflow also has a `nym` switch, so a real payout can run through Nym. Its
 first run downloads the proof files directly before the test, and later runs reuse them.

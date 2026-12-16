@@ -156,7 +156,8 @@ async function main() {
   const leaks = connections.filter((c) => c.phase === "nym" && watched(c.host));
   const nymHosts = [...new Set(connections.filter((c) => c.phase !== "direct").map((c) => c.host))];
   const differentIp = !!direct.ip.value && !!viaNym.ip.value && direct.ip.value !== viaNym.ip.value;
-  const allWorked = !viaNym.ip.error && !viaNym.block.error && !viaNym.hinkal.error && !viaNym.proofFiles.error;
+  // The proof-file sample is information only: the agent downloads those files directly at setup.
+  const allWorked = !viaNym.ip.error && !viaNym.block.error && !viaNym.hinkal.error;
 
   log("");
   log("| Call | Direct | Through Nym |");
@@ -170,6 +171,7 @@ async function main() {
   log(`- The address seen through Nym ${differentIp ? "is a Nym exit, not this machine" : "was NOT different from this machine's"}.`);
   log(`- Direct connections while Nym was on: ${nymHosts.length ? nymHosts.join(", ") : "none"} (Nym's own gateways and directory).`);
   log(`- Direct connections to the RPC, Hinkal or the IP service while Nym was on: ${leaks.length ? leaks.map((l) => l.host).join(", ") : "none"}.`);
+  log("- The proof-file row is for information only: the agent downloads those files directly, once, at setup.");
 
   const ok = allWorked && differentIp && leaks.length === 0;
   log("");

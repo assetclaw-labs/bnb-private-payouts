@@ -23,12 +23,13 @@ wrong is one day of the vault's cap.
 
 ## Agent tools
 
-`npm run mcp` starts an MCP server with two tools:
+`npm run mcp` starts an MCP server with three tools:
 
 | Tool | What it does |
 | --- | --- |
 | `pay_privately` | Pays up to 20 wallets on the owner's private list. Each wallet gets exactly its amount and Hinkal's fee is added on top. `dry_run: true` shows the cost and any rule that would stop it, and sends nothing. `spread_minutes` lets Hinkal's relayer pay the wallets at different times. |
 | `payout_status` | Shows a payout by its order id or schedule id, and how far Hinkal has got. |
+| `payout_volume` | Totals of the agent's payouts, overall and per day: payouts, wallets paid, amount paid, fees and what came from the vault. Lists no wallet addresses. |
 
 Before any money moves, the payout is refused unless all of these hold:
 
@@ -57,6 +58,20 @@ so the owner can check later, with the salts, that every payout went to listed w
 
 Leaf: `keccak256(abi.encode(address, bytes32 salt))`. Leaves are sorted, each parent hashes its
 two children smaller first, and an odd node moves up unchanged.
+
+## Volume
+
+Each payout is recorded in the agent's payout file (`PAYOUT_STORE`, default `payouts.json`).
+`payout_volume` and `npm run volume` total that file per chain, token and UTC day. The totals
+never list recipients, since hiding them is the point. A payout counts once, on the chain where
+its recipients are paid, and an order recorded twice counts once.
+
+```
+npm run volume            # totals and a line per day
+npm run volume -- --json  # the same as JSON
+```
+
+So far: no payouts yet. The first will be the mainnet run below.
 
 ## What stays private and what doesn't
 
@@ -181,6 +196,9 @@ npm run nym-check
 ## Next
 
 - A real run on BNB Chain mainnet paying 3 to 5 wallets, with and without Nym.
+- Volume on the demo page: the totals from `npm run volume`. A public Dune query of the agent's
+  Hinkal deposits on BNB Chain once mainnet payouts exist (Dune has BNB mainnet, and Hinkal isn't
+  on the test network).
 - A demo page and video for the hackathon entry.
 
 MIT licensed.

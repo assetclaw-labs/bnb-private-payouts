@@ -32,6 +32,7 @@ import { parseList, RecipientListError } from "./recipients.ts";
 import { fileStore } from "./store.ts";
 import { ethersVault } from "./vault.ts";
 import { nymSettingsFromEnv, useNymIfOn } from "./nym.ts";
+import { type VolumeRow, volumeTotals } from "./volume.ts";
 
 const require = createRequire(import.meta.url);
 const { ethers } = require("ethers") as typeof EthersNs;
@@ -57,7 +58,7 @@ const json = (v: unknown) =>
   JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2);
 
 export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
-  const server = new McpServer({ name: "bnb-private-payouts", version: "0.3.0" });
+  const server = new McpServer({ name: "bnb-private-payouts", version: "0.4.0" });
 
   server.registerTool(
     "pay_privately",
@@ -125,6 +126,26 @@ export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
         if (!r) return `No payout found for ${id}.`;
         const status = await deps.hinkal.status(r.scheduleId);
         return json({ ...r, hinkal: status });
+      }),
+  );
+
+  server.registerTool(
+    "payout_volume",
+    {
+      title: "Payout volume",
+      description:
+        "Totals of the payouts this agent has made: how many, how many wallets, the amount paid and the fees, overall and per day. " +
+        "Lists no wallet addresses, so the totals can be shared.",
+      inputSchema: { days: z.number().int().min(1).max(366).default(30).describe("How many recent days to list one by one") },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ days }) =>
+      guarded(async () => {
+        const deps = await getDeps();
+        const v = volumeTotals(await deps.store.all(), () => deps.token.decimals);
+        const name = (t: string) => (t === deps.token.address.toLowerCase() ? deps.token.symbol : t);
+        const show = (r: VolumeRow) => ({ ...r, token: name(r.token) });
+        return json({ totals: v.totals.map(show), byDay: v.byDay.slice(0, days).map(show) });
       }),
   );
 

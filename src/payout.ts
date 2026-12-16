@@ -13,7 +13,7 @@
 
 import { createRequire } from "node:module";
 import type * as EthersNs from "ethers";
-import { MAX_PAYOUT_RECIPIENTS, MAX_SPREAD_MINUTES, MIN_GAS_WEI } from "./config.ts";
+import { BSC_CHAIN_ID, MAX_PAYOUT_RECIPIENTS, MAX_SPREAD_MINUTES, MIN_GAS_WEI } from "./config.ts";
 import { formatAmount, grossFor, parseAmount } from "./plan.ts";
 import { type RecipientList, rootOf, unlisted } from "./recipients.ts";
 import type { Budget, VaultPort } from "./vault.ts";
@@ -40,6 +40,8 @@ export interface HinkalPort {
 
 export interface PayoutRecord {
   orderId: string;
+  /** Chain where the recipients are paid (56, BNB Smart Chain). Volume counts a payout only here. */
+  chainId?: number;
   /** keccak256(orderId, recipientsRoot), the same ref the vault's other payouts use. */
   ref: string;
   recipientsRoot: string;
@@ -61,6 +63,7 @@ export interface PayoutRecord {
 export interface PayoutStore {
   save(record: PayoutRecord): Promise<void>;
   get(orderIdOrScheduleId: string): Promise<PayoutRecord | undefined>;
+  all(): Promise<PayoutRecord[]>;
 }
 
 export interface PayoutDeps {
@@ -220,6 +223,7 @@ export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promis
   const t3 = Date.now();
   const record: PayoutRecord = {
     orderId: q.orderId,
+    chainId: BSC_CHAIN_ID,
     ref: q.ref,
     recipientsRoot: q.recipientsRoot,
     createdAt: new Date((deps.now?.() ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),

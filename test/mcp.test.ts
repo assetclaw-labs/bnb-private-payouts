@@ -62,10 +62,10 @@ async function connected(sent: unknown[]) {
 
 const body = (r: Awaited<ReturnType<Client["callTool"]>>) => (r.content as { text: string }[])[0].text;
 
-test("the agent sees exactly two tools", async () => {
+test("the agent sees exactly three tools", async () => {
   const client = await connected([]);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["pay_privately", "payout_status"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["pay_privately", "payout_status", "payout_volume"]);
 });
 
 test("a dry run prices the payout and sends nothing", async () => {
@@ -97,6 +97,15 @@ test("a payout runs, can be looked up, and a stranger is refused with a reason",
   assert.equal(refused.isError, true);
   assert.match(body(refused), /^Not paid: Not on the owner's list/);
   assert.equal(sent.length, 2);
+
+  const vol = body(await client.callTool({ name: "payout_volume", arguments: {} }));
+  const v = JSON.parse(vol);
+  assert.equal(v.totals[0].payouts, 1);
+  assert.equal(v.totals[0].walletsPaid, 1);
+  assert.equal(v.totals[0].paid, "4");
+  assert.equal(v.totals[0].token, "USDT");
+  assert.equal(v.totals[0].chainId, 56);
+  assert.ok(!vol.toLowerCase().includes(ALICE.toLowerCase().slice(2)), "volume must not list recipients");
 });
 
 test("proof circuits to load at startup", () => {

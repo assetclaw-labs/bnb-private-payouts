@@ -26,6 +26,7 @@ export function fileStore(path: string): PayoutStore {
     async get(id) {
       return (await load()).find((r) => r.orderId === id || r.scheduleId === id);
     },
+    all: load,
   };
 }
 
@@ -37,6 +38,9 @@ export function memoryStore(): PayoutStore {
     },
     async get(id) {
       return all.find((r) => r.orderId === id || r.scheduleId === id);
+    },
+    async all() {
+      return [...all];
     },
   };
 }

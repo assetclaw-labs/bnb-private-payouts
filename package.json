@@ -1,6 +1,6 @@
 {
   "name": "@assetclaw/bnb-private-payouts",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "An AI agent pays a list of people from its capped budget vault on BNB Chain, privately, through Hinkal, with its own traffic optionally sent through Nym.",
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,8 @@
     "mcp": "node src/mcp.ts",
     "make-list": "node scripts/make-recipient-list.ts",
     "nym-check": "node scripts/nym-check.ts",
-    "fetch-circuits": "node scripts/fetch-circuits.ts"
+    "fetch-circuits": "node scripts/fetch-circuits.ts",
+    "volume": "node scripts/volume.ts"
   },
   "dependencies": {
     "@hinkal/common": "0.4.1",

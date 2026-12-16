@@ -54,6 +54,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      # Hinkal's proof files, kept between runs so they are downloaded once (through Nym when it's on).
+      - uses: actions/cache@v4
+        with:
+          path: hinkal-circuits
+          key: hinkal-circuits-${{ hashFiles('package-lock.json') }}
       - name: Run the Hinkal test
         env:
           BSC_TEST_KEY: ${{ secrets.BSC_TEST_KEY }}

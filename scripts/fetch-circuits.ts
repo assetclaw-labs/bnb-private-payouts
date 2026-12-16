@@ -1,0 +1,29 @@
+// Downloads Hinkal's proof files ahead of time, so the agent's first payout doesn't wait for them.
+//
+//   npm run fetch-circuits                 two small EVM circuits (1x2x1, 2x2x1)
+//   npm run fetch-circuits -- all          every EVM circuit
+//   npm run fetch-circuits -- 1x6x1 2x6x1  the ones named
+//
+// With NYM=on the files come through Nym's mixnet, so Hinkal never sees this machine's address.
+// They go in HINKAL_CIRCUITS_DIR (default ./hinkal-circuits). Files already there are kept.
+// Any circuit not fetched here is downloaded the first time a proof needs it, the same way.
+
+import { CircuitCache, evmCircuitNames } from "../src/circuits.ts";
+import { nymSettingsFromEnv, useNymIfOn } from "../src/nym.ts";
+
+const args = process.argv.slice(2);
+const names = args[0] === "all" ? "all" : args.length ? args : ["1x2x1", "2x2x1"];
+
+try {
+  const settings = nymSettingsFromEnv();
+  const tunnel = await useNymIfOn();
+  console.log(tunnel ? `Through Nym (tunnel up in ${(tunnel.setupMs / 1000).toFixed(1)} s).` : "Direct (NYM is off).");
+  const cache = tunnel?.circuits ?? new CircuitCache(fetch, settings.circuitsDir);
+  const files = await cache.prefetch(names);
+  for (const d of cache.downloads) console.log(`Downloaded ${d.file}: ${(d.bytes / 1e6).toFixed(1)} MB in ${(d.ms / 1000).toFixed(1)} s`);
+  console.log(`${files.length} files ready in ${cache.dir} (${names === "all" ? evmCircuitNames().length : names.length} circuits).`);
+  process.exit(0);
+} catch (e) {
+  console.error(`Stopped: ${(e as Error).message}`);
+  process.exit(1);
+}

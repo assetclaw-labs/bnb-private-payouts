@@ -12,13 +12,13 @@
 //   loaded by its file path in @hinkal/common 0.4.1 (pinned). A test checks the path still holds.
 // - The SDK's copy of axios also gets Nym as its default, for the few calls that use axios directly.
 //
-// Not covered: when proofs are made locally, Hinkal's SDK downloads its circuit files (the same
-// public files for every user) inside a worker thread, which has its own HTTP client. Those
-// downloads go direct. They carry no payout data. See the README.
+// - Hinkal's proof files, which the SDK would otherwise download in a worker thread with its own
+//   HTTP client, are fetched through the same transport and kept on disk (see circuits.ts).
 
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type * as EthersNs from "ethers";
+import { CircuitCache, DEFAULT_CIRCUITS_DIR, useCircuitCache } from "./circuits.ts";
 
 const require = createRequire(import.meta.url);
 const { FetchRequest } = require("ethers") as typeof EthersNs;
@@ -37,12 +37,14 @@ export interface NymSettings {
   fast: boolean;
   /** How long to wait for the tunnel to come up, in milliseconds. */
   setupTimeoutMs: number;
+  /** Folder for Hinkal's proof files. */
+  circuitsDir: string;
 }
 
 const ON = new Set(["on", "true", "1", "yes"]);
 const OFF = new Set(["", "off", "false", "0", "no"]);
 
-/** Reads NYM (on or off, default off), NYM_IPR, NYM_FAST and NYM_SETUP_TIMEOUT_MS. */
+/** Reads NYM (on or off, default off), NYM_IPR, NYM_FAST, NYM_SETUP_TIMEOUT_MS and HINKAL_CIRCUITS_DIR. */
 export function nymSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): NymSettings {
   const raw = (env.NYM ?? "").trim().toLowerCase();
   if (!ON.has(raw) && !OFF.has(raw)) throw new Error(`NYM must be on or off, not "${env.NYM}".`);
@@ -54,6 +56,7 @@ export function nymSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): NymSet
     preferredIpr: env.NYM_IPR?.trim() || undefined,
     fast: ON.has(fast),
     setupTimeoutMs: timeout,
+    circuitsDir: env.HINKAL_CIRCUITS_DIR?.trim() || DEFAULT_CIRCUITS_DIR,
   };
 }
 
@@ -92,10 +95,11 @@ export function hinkalHttp() {
 }
 
 /**
- * Sends every ethers JSON-RPC call and every Hinkal SDK API call in this process through the
- * given functions. Call it before the first network call; it can run before or after the SDK loads.
+ * Sends every ethers JSON-RPC call, every Hinkal SDK API call and every download of Hinkal's proof
+ * files in this process through the given functions. Call it before the first network call; it can
+ * run before or after the SDK loads. Returns the proof-file cache.
  */
-export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn) {
+export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn, circuitsDir = DEFAULT_CIRCUITS_DIR): CircuitCache {
   FetchRequest.registerGetUrl(getUrl);
   const { httpClient, axios } = hinkalHttp();
   const env = { fetch: fetchFn, Request, Response };
@@ -109,6 +113,9 @@ export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn) {
   });
   axios.defaults.adapter = "fetch";
   axios.defaults.env = { ...axios.defaults.env, ...env };
+  const cache = new CircuitCache(fetchFn, circuitsDir);
+  useCircuitCache(cache);
+  return cache;
 }
 
 export interface NymTunnel {
@@ -116,6 +123,8 @@ export interface NymTunnel {
   getUrl: GetUrlFn;
   /** Milliseconds the tunnel took to come up. */
   setupMs: number;
+  /** Hinkal's proof files, fetched through Nym. Set once traffic is routed. */
+  circuits?: CircuitCache;
   stop(): Promise<void>;
 }
 
@@ -155,6 +164,6 @@ export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<
   const s = nymSettingsFromEnv(env);
   if (!s.enabled) return null;
   const tunnel = await startNym(s);
-  routeTraffic(tunnel.fetch, tunnel.getUrl);
+  tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir);
   return tunnel;
 }

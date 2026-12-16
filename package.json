@@ -14,7 +14,8 @@
     "spike": "node scripts/hinkal-spike.ts",
     "mcp": "node src/mcp.ts",
     "make-list": "node scripts/make-recipient-list.ts",
-    "nym-check": "node scripts/nym-check.ts"
+    "nym-check": "node scripts/nym-check.ts",
+    "fetch-circuits": "node scripts/fetch-circuits.ts"
   },
   "dependencies": {
     "@hinkal/common": "0.4.1",

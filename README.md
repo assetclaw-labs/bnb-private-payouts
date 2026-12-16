@@ -85,27 +85,45 @@ With `NYM=on`, the agent sends those requests through [Nym's mixnet](https://nym
 | `on` | The same, and the RPC node and Hinkal's servers see a Nym exit, not the agent's address or where it connects from. |
 
 What goes through Nym when it's on: every JSON-RPC call (the agent's own ethers calls and the
-Hinkal SDK's, which share one copy of ethers), and every call to Hinkal's API and relayer,
-including the call that hands the relayer the payout schedule. It uses Nym's
+Hinkal SDK's, which share one copy of ethers), every call to Hinkal's API and relayer,
+including the call that hands the relayer the payout schedule, and the download of Hinkal's
+proof files. It uses Nym's
 [`@nymproject/mix-fetch`](https://www.npmjs.com/package/@nymproject/mix-fetch) 3.1.2 (Node.js 22
 or later). If the tunnel can't come up, the agent stops rather than fall back to direct connections.
 
 Other settings: `NYM_FAST=on` turns off cover traffic for lower latency and less protection
 against traffic analysis; `NYM_IPR` pins one Nym exit; `NYM_SETUP_TIMEOUT_MS` (default 120000).
 
-Not covered yet: when proofs are made locally (`PROVE_LOCALLY`, the default), Hinkal's SDK downloads
-its circuit files in a separate worker thread with its own HTTP client, so those downloads go
-direct to Hinkal. They are the same public files for every user and carry no payout data, but
-Hinkal could see the agent's address at that moment.
+Hinkal's proof files: to prove a payment on its own machine (`PROVE_LOCALLY`, the default),
+Hinkal's SDK needs two large public files per circuit, the same for every user. Left alone, it
+downloads them from Hinkal in a separate worker thread that Nym can't reach, right before a
+payment, which would show Hinkal the agent's address at that moment. With `NYM=on`, the agent
+fetches them through Nym instead, keeps them in `HINKAL_CIRCUITS_DIR` (default
+`./hinkal-circuits`), and hands the SDK the local copies. Each file is downloaded once. To get
+them ahead of time:
+
+```
+NYM=on npm run fetch-circuits            # two small circuits
+NYM=on npm run fetch-circuits -- all     # every EVM circuit
+```
+
+The files hold no user or payment data and don't go in any database.
 
 ### Checking that it works
 
 Actions > Nym routing check > Run workflow. It needs no secrets and sends nothing. It runs the
 agent's read-only calls twice in one process, first direct and then through Nym: an IP echo, BNB
-Chain's latest block, and a Hinkal sign-in with a brand-new empty wallet that reads today's fee. It
-logs every direct connection the process opens, and fails if any of those calls reaches the RPC,
-Hinkal or the IP service directly while Nym is on. The run summary has the timings side by side,
+Chain's latest block, and a Hinkal sign-in with a brand-new empty wallet that reads today's fee. It also
+downloads one of Hinkal's proof circuits both ways. It logs every direct connection the process
+opens, and fails if any of those calls reaches the RPC, Hinkal or the IP service directly while
+Nym is on. The run summary has the timings side by side,
 and `nym-check.json` keeps the full log.
+
+First run, December 16, 2026 (run 1, before the proof-file download was added): passed. The IP
+service saw the GitHub runner's address direct and a Nym exit through Nym. BNB Chain's latest
+block took 0.2 s direct and 4.7 s through Nym; Hinkal's sign-in and fee read took 1.5 s and
+6.3 s. The tunnel came up in 5.5 s. The only direct connections while Nym was on were to Nym's own
+directory and gateway.
 
 The Hinkal BNB test workflow also has a `nym` switch, so a real payout can run through Nym.
 

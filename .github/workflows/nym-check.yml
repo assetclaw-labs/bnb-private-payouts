@@ -1,7 +1,8 @@
 name: Nym routing check
 
 # Manual only, needs no secrets and sends nothing. Runs the agent's read-only calls (an IP
-# echo, BNB Chain's latest block, a Hinkal sign-in with a new empty wallet and today's fee)
+# echo, BNB Chain's latest block, a Hinkal sign-in with a new empty wallet and today's fee,
+# and a download of one of Hinkal's proof circuits)
 # first direct, then through Nym's mixnet, and logs every direct connection the process opens.
 # It fails if any of those calls reaches the RPC, Hinkal or the IP service directly while Nym is on.
 
@@ -23,7 +24,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

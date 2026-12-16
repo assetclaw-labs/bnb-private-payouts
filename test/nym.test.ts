@@ -14,8 +14,9 @@ test("Nym is off unless NYM says on", () => {
   assert.equal(nymSettingsFromEnv({ NYM: "ON" }).enabled, true);
   assert.equal(nymSettingsFromEnv({ NYM: "true" }).enabled, true);
   assert.throws(() => nymSettingsFromEnv({ NYM: "maybe" }), /on or off/);
-  const s = nymSettingsFromEnv({ NYM: "on", NYM_IPR: " abc ", NYM_FAST: "yes", NYM_SETUP_TIMEOUT_MS: "5000" });
-  assert.deepEqual(s, { enabled: true, preferredIpr: "abc", fast: true, setupTimeoutMs: 5000 });
+  const s = nymSettingsFromEnv({ NYM: "on", NYM_IPR: " abc ", NYM_FAST: "yes", NYM_SETUP_TIMEOUT_MS: "5000", HINKAL_CIRCUITS_DIR: "/tmp/c" });
+  assert.deepEqual(s, { enabled: true, preferredIpr: "abc", fast: true, setupTimeoutMs: 5000, circuitsDir: "/tmp/c" });
+  assert.equal(nymSettingsFromEnv({}).circuitsDir, "hinkal-circuits");
   assert.throws(() => nymSettingsFromEnv({ NYM: "on", NYM_SETUP_TIMEOUT_MS: "10" }), /at least 1000/);
 });
 

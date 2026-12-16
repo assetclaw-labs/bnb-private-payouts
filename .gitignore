@@ -6,3 +6,4 @@ payouts.json.tmp
 recipients*.json
 hinkal-circuits/
 nym-check.json
+site/vendor/

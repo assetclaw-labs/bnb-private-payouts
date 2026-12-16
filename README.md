@@ -7,8 +7,8 @@ recipients aren't linked on-chain. The agent's spending rules come from AssetCla
 
 So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), the payout
 module and agent tools that pay from the vault (week 2), the vault on BNB Chain's test network
-(week 3, in the vault repo), and an on/off setting that sends the agent's own traffic through
-Nym's mixnet (week 4).
+(week 3, in the vault repo), an on/off setting that sends the agent's own traffic through
+Nym's mixnet (week 4), payout timing and volume, and a demo page.
 
 ## How the money moves
 
@@ -20,6 +20,19 @@ Nym's mixnet (week 4).
 Why not pay into Hinkal straight from the vault contract: Hinkal's SDK binds a deposit to the
 wallet that signs it, so the agent's own wallet is the signer. The worst case if the agent goes
 wrong is one day of the vault's cap.
+
+## Demo page
+
+`site/` is the entry's app website, published to GitHub Pages by the Demo page workflow. It
+explains how a payout works and what stays private, reads live data from BNB Chain in the browser
+(the latest block, the USDT held by Hinkal's contract, and the demo vault on the test network), and
+has two tools that run only in the browser: a payout cost calculator using Hinkal's fee, and a
+maker for the owner's private recipient list that gives the same fingerprint (`rootOf`) the agent
+checks. It also shows the payout volume from `site/volume.json`; to update it, run
+`npm run volume -- --json > site/volume.json` and commit. That file has totals only, no addresses.
+
+To look at it locally: `mkdir -p site/vendor && cp node_modules/ethers/dist/ethers.min.js site/vendor/`,
+then serve `site/` with any static server.
 
 ## Agent tools
 
@@ -200,9 +213,9 @@ npm run nym-check
 ## Next
 
 - A real run on BNB Chain mainnet paying 3 to 5 wallets, with and without Nym.
-- Volume on the demo page: the totals from `npm run volume`. A public Dune query of the agent's
+- A public Dune query of the agent's
   Hinkal deposits on BNB Chain once mainnet payouts exist (Dune has BNB mainnet, and Hinkal isn't
   on the test network).
-- A demo page and video for the hackathon entry.
+- The video for the hackathon entry.
 
 MIT licensed.

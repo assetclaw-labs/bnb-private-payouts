@@ -1,0 +1,45 @@
+name: Demo page
+
+# Publishes site/ to GitHub Pages. Runs when site/ changes on main, or by hand.
+# Pages must be set to "GitHub Actions" in the repo's settings (Settings > Pages > Source).
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/site.test.ts
+      # The page loads ethers from its own folder, the same version the agent uses, not from a CDN.
+      - run: mkdir -p site/vendor && cp node_modules/ethers/dist/ethers.min.js site/vendor/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

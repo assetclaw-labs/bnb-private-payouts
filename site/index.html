@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AssetClaw private payouts on BNB Chain</title>
+  <meta name="description" content="An AI agent pays a list of people in USDT on BNB Chain through Hinkal's shielded pool, from a vault with spending caps, so the payer and the people paid aren't linked on-chain.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">AssetClaw · BNB Chain Privacy Hackathon · Hinkal track</p>
+      <h1>Your AI agent pays your team on BNB Chain, and nobody can see who got paid.</h1>
+      <p class="lead">The agent pays from a vault you control, within caps you set. The money goes out through Hinkal's shielded pool, so on-chain nobody can link your vault to the wallets it pays. You can also send the agent's own traffic through Nym, so the RPC node and Hinkal don't see its address either.</p>
+      <ul class="badges">
+        <li>Non-custodial: the agent holds its own key</li>
+        <li>Caps on every payment and every day</li>
+        <li>Recipient list kept off-chain</li>
+        <li>Optional Nym routing</li>
+      </ul>
+      <p class="links"><a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a> <a class="button ghost" href="#try">Try it in your browser</a></p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="flow">
+      <h2>How a payout works</h2>
+      <ol class="flow">
+        <li><span class="step">1</span><div><h3>You set the rules</h3><p>You fund your vault and give the agent a cap per payment and per day. You also set the fingerprint of your private list of wallets. Only the fingerprint goes on-chain.</p><p class="seen">On-chain: your vault, its caps and the fingerprint</p></div></li>
+        <li><span class="step">2</span><div><h3>You ask the agent to pay</h3><p>"Pay my 5 contributors." The agent checks every wallet against your list and the fingerprint, and checks the caps. If anything fails, it pays nothing and says why.</p><p class="seen">On-chain: nothing yet</p></div></li>
+        <li><span class="step">3</span><div><h3>The vault pays the agent, the agent pays Hinkal</h3><p>The vault sends the agent what the batch costs, within its caps. The agent puts that total into Hinkal's shielded pool in one deposit.</p><p class="seen">On-chain: one total into Hinkal, and when</p></div></li>
+        <li><span class="step">4</span><div><h3>Hinkal pays each wallet</h3><p>Hinkal's relayer pays each wallet from the pool, at different times if you choose. Each wallet gets its exact amount; Hinkal's fee is added on top.</p><p class="seen">On-chain: payments out of Hinkal's pool, not linked to your vault</p></div></li>
+      </ol>
+    </section>
+
+    <section id="privacy">
+      <h2>What stays private</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th></th><th>Who can see it</th></tr></thead>
+        <tbody>
+          <tr><th>Which wallets you paid, and how much each</th><td>Nobody can tell from the chain. Each payment comes out of Hinkal's shared pool, not from your vault.</td></tr>
+          <tr><th>How many people you paid</th><td>Not shown: your deposit into Hinkal is one total.</td></tr>
+          <tr><th>Your list of wallets</th><td>Only you and the agent. The chain holds a salted fingerprint of it.</td></tr>
+          <tr><th>That your vault put a total into Hinkal, and when</th><td>Anyone: the deposit is public.</td></tr>
+          <tr><th>The agent's IP address</th><td>Nym off: the RPC node and Hinkal. Nym on: neither, they see a Nym exit.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">If the agent's machine were taken over, the most that could reach a wallet off your list is one day's cap.</p>
+    </section>
+
+    <section id="live">
+      <h2>Live on BNB Chain</h2>
+      <p class="muted">Read by your browser from public BNB Chain nodes as you open the page.</p>
+      <div class="cards">
+        <div class="card">
+          <h3>BNB Chain, latest block</h3>
+          <p class="big" id="live-block">…</p>
+          <p class="muted">Mainnet, where Hinkal runs</p>
+        </div>
+        <div class="card">
+          <h3>USDT held by Hinkal's contract</h3>
+          <p class="big" id="live-pool">…</p>
+          <p class="muted"><a href="https://bscscan.com/address/0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4">Hinkal on BscScan</a></p>
+        </div>
+        <div class="card">
+          <h3>Demo vault</h3>
+          <p class="big" id="live-vault">…</p>
+          <p class="muted" id="live-root">BNB Chain testnet · <a href="https://testnet.bscscan.com/address/0x2499D3eb3dDC09eDD0D895CBcA26756EF6Fa7485">vault on BscScan</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="try">
+      <h2>Try it in your browser</h2>
+      <p class="muted">These run on this page only. Nothing is sent anywhere and nothing is signed.</p>
+
+      <div class="tool">
+        <h3>What a private payout costs</h3>
+        <p>One amount per line, in USDT. Each wallet gets exactly its amount, and Hinkal's fee is added on top.</p>
+        <label for="amounts">Amounts</label>
+        <textarea id="amounts" rows="4">25
+40
+12.5</textarea>
+        <div class="row">
+          <label>Flat fee per wallet (USDT) <input id="fee-flat" value="0.0198" inputmode="decimal"></label>
+          <label>Percent fee <input id="fee-pct" value="0" inputmode="decimal"></label>
+        </div>
+        <p class="muted">Hinkal's fee on BNB Chain read on December 16, 2026: about 0.0198 USDT per wallet and 0%.</p>
+        <div id="cost-out" class="out" aria-live="polite"></div>
+      </div>
+
+      <div class="tool">
+        <h3>Make your private recipient list</h3>
+        <p>One wallet per line, with an optional name after it. The page gives each wallet a random salt and works out the fingerprint (the Merkle root) you set on your vault. Without the salts, nobody can test an address against the fingerprint.</p>
+        <label for="wallets">Wallets</label>
+        <textarea id="wallets" rows="4" placeholder="0x1111111111111111111111111111111111111111 Ada&#10;0x2222222222222222222222222222222222222222 Tunde"></textarea>
+        <p><button id="make-list" class="button">Make the list</button></p>
+        <div id="list-out" class="out" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="speed">
+      <h2>Speed</h2>
+      <p>Nym hides the agent's address but adds a few seconds to each call, so it's a setting you turn on, not the default. Measured from a GitHub runner on December 16, 2026, with Nym's cover traffic on.</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Call</th><th>Direct</th><th>Through Nym</th></tr></thead>
+        <tbody>
+          <tr><th>Connect to Nym (once, when the agent starts)</th><td>none</td><td>5.5 to 8.4 s</td></tr>
+          <tr><th>BNB Chain latest block</th><td>0.1 to 0.2 s</td><td>4.7 to 7.7 s</td></tr>
+          <tr><th>Sign in to Hinkal and read its fee</th><td>1.5 to 1.7 s</td><td>6.3 to 10.4 s</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">The agent connects to Nym and signs in to Hinkal as soon as it starts, so the first payout doesn't wait for either. Hinkal's proof files (about 40 MB) are downloaded once at setup, directly, because they don't come through Nym in practice.</p>
+    </section>
+
+    <section id="volume">
+      <h2>Payout volume</h2>
+      <div id="volume-out"><p class="muted">Loading…</p></div>
+      <p class="muted">Totals only. They never list wallet addresses.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>AssetClaw · <a href="https://github.com/assetclaw-labs/bnb-private-payouts">bnb-private-payouts</a> · <a href="https://github.com/assetclaw-labs/agent-budget-vault">agent-budget-vault</a> · MIT licensed. Not financial advice.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

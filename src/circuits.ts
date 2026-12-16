@@ -107,6 +107,19 @@ export class CircuitCache {
     return file;
   }
 
+  /** The named EVM circuits whose two files aren't in the folder yet. Downloads nothing. */
+  missing(names: string[] | "all"): string[] {
+    const urls = hinkalCircuitUrls();
+    const wanted = names === "all" ? evmCircuitNames() : names;
+    return wanted.filter((n) =>
+      [urls[`mainEVMCircuit${n}v4Wasm`], urls[`mainEVMCircuit${n}v4Zkey`]].some((u) => {
+        if (!u) return true;
+        const file = join(this.dir, basename(new URL(u).pathname));
+        return !(existsSync(file) && statSync(file).size > 0);
+      }),
+    );
+  }
+
   /** Downloads both files of each named EVM circuit ahead of time ("all" for every EVM circuit). */
   async prefetch(names: string[] | "all"): Promise<string[]> {
     const urls = hinkalCircuitUrls();

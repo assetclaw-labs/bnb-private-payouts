@@ -87,6 +87,8 @@ test("a good payout is funded from the vault, then paid once through Hinkal", as
   assert.equal(r.scheduleId, "sched-1");
   assert.equal(r.ref, payoutRef("dec-salaries", rootOf(list).toLowerCase()));
   assert.deepEqual(await deps.store.get("sched-1"), r);
+  const t = r.timings!;
+  assert.ok(t.totalMs >= t.checksMs + t.vaultFundingMs + t.hinkalDepositMs - 1, JSON.stringify(t));
 });
 
 test("USDT the agent already holds is used first", async () => {

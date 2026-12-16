@@ -4,8 +4,8 @@
 //   1. ask an IP echo service which address it sees
 //   2. read BNB Smart Chain's latest block from the public RPC
 //   3. sign in to Hinkal with a brand-new, never-funded wallet and read today's USDT fee
-//   4. download one of Hinkal's proof circuits (its .wasm and .zkey), as the agent does before
-//      it proves a payment on its own machine
+//   4. download speed for Hinkal's proof files: direct, the whole of one circuit; through Nym,
+//      as many bytes of the same file as arrive in two minutes (the whole set takes far longer)
 // Every TCP connection the process opens is logged, by host. In the Nym phase, a connection
 // straight to the RPC, to Hinkal or to the IP echo service counts as a leak and fails the run.
 //
@@ -21,7 +21,7 @@ import type { Socket } from "node:net";
 import type * as EthersNs from "ethers";
 import { DEFAULT_BSC_RPC, USDT_BSC } from "../src/config.ts";
 import { connect, readiness } from "../src/hinkal.ts";
-import { CircuitCache } from "../src/circuits.ts";
+import { CircuitCache, hinkalCircuitUrls } from "../src/circuits.ts";
 import { nymSettingsFromEnv, routeTraffic, startNym, type FetchFn } from "../src/nym.ts";
 import { formatAmount } from "../src/plan.ts";
 
@@ -60,7 +60,37 @@ async function measure<T>(work: () => Promise<T>) {
 
 const CIRCUIT = "1x2x1";
 
-async function runCalls(fetchFn: FetchFn, circuits: CircuitCache) {
+const SAMPLE_MS = 120_000;
+const kbps = (bytes: number, ms: number) => `${Math.round(bytes / 1000 / Math.max(ms / 1000, 0.001))} KB/s`;
+
+/** Reads the circuit's .zkey for up to two minutes and reports the speed. Keeps nothing. */
+async function sampleSpeed(fetchFn: FetchFn): Promise<string> {
+  const url = hinkalCircuitUrls()[`mainEVMCircuit${CIRCUIT}v4Zkey`];
+  const stop = new AbortController();
+  const t0 = Date.now();
+  const timer = setTimeout(() => stop.abort(), SAMPLE_MS);
+  let bytes = 0;
+  try {
+    const r = await fetchFn(url, { signal: stop.signal });
+    if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+    const reader = r.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+    }
+  } catch (e) {
+    if (!stop.signal.aborted) throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (bytes === 0) throw new Error("no bytes arrived in two minutes");
+  const ms = Date.now() - t0;
+  const fullMin = (40.7e6 / (bytes / (ms / 1000))) / 60;
+  return `${(bytes / 1e6).toFixed(1)} MB in ${(ms / 1000).toFixed(0)} s, ${kbps(bytes, ms)} (the 40.7 MB set would take ~${Math.round(fullMin)} min)`;
+}
+
+async function runCalls(fetchFn: FetchFn, circuits?: CircuitCache) {
   const ip = await measure(async () => {
     const r = await fetchFn(IP_ECHO, { signal: AbortSignal.timeout(90_000) });
     return ((await r.json()) as { ip: string }).ip;
@@ -82,9 +112,13 @@ async function runCalls(fetchFn: FetchFn, circuits: CircuitCache) {
     return `flat ${Number(formatAmount(r.fee.flatFee, USDT_BSC.decimals)).toFixed(4)} USDT + ${Number(r.fee.variableRate) / 100}%`;
   });
   const proofFiles = await measure(async () => {
-    await circuits.prefetch([CIRCUIT]);
-    const mb = circuits.downloads.reduce((n, d) => n + d.bytes, 0) / 1e6;
-    return `${circuits.downloads.length} files, ${mb.toFixed(1)} MB`;
+    if (circuits) {
+      await circuits.prefetch([CIRCUIT]);
+      const bytes = circuits.downloads.reduce((n, d) => n + d.bytes, 0);
+      const ms = circuits.downloads.reduce((n, d) => n + d.ms, 0);
+      return `${circuits.downloads.length} files, ${(bytes / 1e6).toFixed(1)} MB, ${kbps(bytes, ms)}`;
+    }
+    return sampleSpeed(fetchFn);
   });
   return { ip, block, hinkal, proofFiles };
 }
@@ -117,8 +151,7 @@ async function main() {
   routeTraffic(tunnel.value.fetch, tunnel.value.getUrl, join(scratch, "nym"));
 
   phase = "nym";
-  // The same cache class the agent uses, with its own empty folder, so the files really download.
-  const viaNym = await runCalls(tunnel.value.fetch, new CircuitCache(tunnel.value.fetch, join(scratch, "nym"), 15 * 60_000));
+  const viaNym = await runCalls(tunnel.value.fetch);
 
   const leaks = connections.filter((c) => c.phase === "nym" && watched(c.host));
   const nymHosts = [...new Set(connections.filter((c) => c.phase !== "direct").map((c) => c.host))];
@@ -131,7 +164,7 @@ async function main() {
   log(`| Address the other side sees | ${show(direct.ip)} | ${show(viaNym.ip)} |`);
   log(`| BNB Chain latest block | ${show(direct.block)} | ${show(viaNym.block)} |`);
   log(`| Hinkal sign-in and fee | ${show(direct.hinkal)} | ${show(viaNym.hinkal)} |`);
-  log(`| Hinkal proof files (circuit ${CIRCUIT}) | ${show(direct.proofFiles)} | ${show(viaNym.proofFiles)} |`);
+  log(`| Hinkal proof file download (circuit ${CIRCUIT}) | ${show(direct.proofFiles)} | ${show(viaNym.proofFiles)} |`);
   log("");
   log(`- Nym tunnel up in ${secs(tunnel.ms)}${settings.fast ? " (fast mode: no cover traffic)" : ""}.`);
   log(`- The address seen through Nym ${differentIp ? "is a Nym exit, not this machine" : "was NOT different from this machine's"}.`);

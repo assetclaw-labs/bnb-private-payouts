@@ -86,8 +86,7 @@ With `NYM=on`, the agent sends those requests through [Nym's mixnet](https://nym
 
 What goes through Nym when it's on: every JSON-RPC call (the agent's own ethers calls and the
 Hinkal SDK's, which share one copy of ethers), every call to Hinkal's API and relayer,
-including the call that hands the relayer the payout schedule, and the download of Hinkal's
-proof files. It uses Nym's
+including the call that hands the relayer the payout schedule. It uses Nym's
 [`@nymproject/mix-fetch`](https://www.npmjs.com/package/@nymproject/mix-fetch) 3.1.2 (Node.js 22
 or later). If the tunnel can't come up, the agent stops rather than fall back to direct connections.
 
@@ -98,23 +97,44 @@ Hinkal's proof files: to prove a payment on its own machine (`PROVE_LOCALLY`, th
 Hinkal's SDK needs two large public files per circuit, the same for every user. Left alone, it
 downloads them from Hinkal in a separate worker thread that Nym can't reach, right before a
 payment, which would show Hinkal the agent's address at that moment. With `NYM=on`, the agent
-fetches them through Nym instead, keeps them in `HINKAL_CIRCUITS_DIR` (default
-`./hinkal-circuits`), and hands the SDK the local copies. Each file is downloaded once. To get
-them ahead of time:
+keeps them in `HINKAL_CIRCUITS_DIR` (default `./hinkal-circuits`) and hands the SDK the local
+copies, so no proof file is fetched at payment time.
+
+The files are a one-time setup download, done directly, the same way `npm ci` downloads the SDK.
+Through Nym they are far too slow: one circuit (40.7 MB) took 3.3 s direct and didn't finish in
+15 minutes through Nym. Downloading them at setup tells Hinkal only that some address installed
+its files, not when or what the agent pays.
 
 ```
-NYM=on npm run fetch-circuits            # two small circuits
-NYM=on npm run fetch-circuits -- all     # every EVM circuit
+NYM=off npm run fetch-circuits            # two small circuits
+NYM=off npm run fetch-circuits -- all     # every EVM circuit
 ```
 
-The files hold no user or payment data and don't go in any database.
+A circuit that isn't on disk is still fetched through Nym when a proof needs it, slowly. The files
+hold no user or payment data and don't go in any database.
+
+### Speed
+
+Nym adds a few seconds to each call (see the first check run below), so it's off unless the owner
+turns it on. To keep payouts fast with it on:
+
+- Warm start: the agent server connects to Nym and signs in to Hinkal as soon as it starts, so
+  the first payout doesn't wait for either. It also checks that the proof files are on disk and
+  says which are missing. `HINKAL_PREFETCH` picks which circuits to check (default
+  `1x2x1,2x2x1`; `all`, or `none`).
+- `NYM_FAST=on` drops Nym's cover traffic: lower latency, less protection against traffic analysis.
+- Every payout records how long each step took (`timings` in the payout record: checks, vault
+  funding, Hinkal deposit, total). The Hinkal BNB test prints a timing table for every run, including
+  how long Hinkal's relayer took to pay each wallet, so the same run can be compared with Nym off,
+  on, and in fast mode. Check mode times the sign-in and fee read and costs nothing.
 
 ### Checking that it works
 
 Actions > Nym routing check > Run workflow. It needs no secrets and sends nothing. It runs the
 agent's read-only calls twice in one process, first direct and then through Nym: an IP echo, BNB
 Chain's latest block, and a Hinkal sign-in with a brand-new empty wallet that reads today's fee. It also
-downloads one of Hinkal's proof circuits both ways. It logs every direct connection the process
+measures proof-file download speed: one whole circuit direct, and two minutes of the same file
+through Nym. It logs every direct connection the process
 opens, and fails if any of those calls reaches the RPC, Hinkal or the IP service directly while
 Nym is on. The run summary has the timings side by side,
 and `nym-check.json` keeps the full log.
@@ -125,7 +145,12 @@ block took 0.2 s direct and 4.7 s through Nym; Hinkal's sign-in and fee read too
 6.3 s. The tunnel came up in 5.5 s. The only direct connections while Nym was on were to Nym's own
 directory and gateway.
 
-The Hinkal BNB test workflow also has a `nym` switch, so a real payout can run through Nym.
+Run 2 (with the proof-file download): every call went through Nym and nothing leaked, but the
+proof files didn't finish through Nym in 15 minutes (3.3 s direct), so the check failed. That is
+why they are now a direct setup download.
+
+The Hinkal BNB test workflow also has a `nym` switch, so a real payout can run through Nym. Its
+first run downloads the proof files directly before the test, and later runs reuse them.
 
 ## Run it
 

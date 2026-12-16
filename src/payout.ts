@@ -53,6 +53,8 @@ export interface PayoutRecord {
   depositTxHash: string;
   scheduleId: string;
   completeBy?: string;
+  /** Milliseconds each step took: checks, vault funding, Hinkal deposit, and the whole call. */
+  timings?: { checksMs: number; vaultFundingMs: number; hinkalDepositMs: number; totalMs: number };
 }
 
 /** Where finished payouts are kept for payout_status and the owner's later check. */
@@ -199,19 +201,23 @@ export async function quotePayout(deps: PayoutDeps, req: PayoutRequest): Promise
 
 /** Checks everything, funds the agent from the vault if needed, then pays through Hinkal. */
 export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promise<PayoutRecord> {
+  const t0 = Date.now();
   const q = await quotePayout(deps, req);
   if (q.problems.length) throw new PayoutError(q.problems);
   if (await deps.store.get(q.orderId)) throw new PayoutError([`Order ${q.orderId} was already paid.`]);
 
   const { token } = deps;
   let fundingTxHash: string | undefined;
+  const t1 = Date.now();
   if (q.pullFromVault > 0n) fundingTxHash = await deps.vault.pay(token.address, deps.hinkal.agentAddress, q.pullFromVault);
 
+  const t2 = Date.now();
   const sent = await deps.hinkal.depositAndPay(
     q.payments.map((p) => p.amount),
     q.payments.map((p) => p.to),
     q.completeBy,
   );
+  const t3 = Date.now();
   const record: PayoutRecord = {
     orderId: q.orderId,
     ref: q.ref,
@@ -226,6 +232,7 @@ export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promis
     depositTxHash: sent.depositTxHash,
     scheduleId: sent.scheduleId,
     ...(q.completeBy ? { completeBy: new Date(q.completeBy * 1000).toISOString() } : {}),
+    timings: { checksMs: t1 - t0, vaultFundingMs: t2 - t1, hinkalDepositMs: t3 - t2, totalMs: t3 - t0 },
   };
   await deps.store.save(record);
   return record;

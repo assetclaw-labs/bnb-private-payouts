@@ -33,12 +33,31 @@ const MIN_BNB_FOR_GAS = ethers.parseEther("0.0005");
 const SCAN = "https://bscscan.com/tx/";
 
 const lines: string[] = [];
+// How long each step took, in milliseconds, shown at the end and kept in run-summary.json.
+const timings: [string, number][] = [];
+async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const t0 = Date.now();
+  try {
+    return await work();
+  } finally {
+    timings.push([name, Date.now() - t0]);
+  }
+}
+function logTimings() {
+  if (!timings.length) return;
+  log("");
+  log("| Step | Time |");
+  log("|---|---|");
+  for (const [name, ms] of timings) log(`| ${name} | ${(ms / 1000).toFixed(1)} s |`);
+}
 function log(line = "") {
   console.log(line);
   lines.push(line);
 }
 
 function finish(summary: Record<string, unknown>, code: number): never {
+  logTimings();
+  summary = { ...summary, timingsMs: Object.fromEntries(timings) };
   writeFileSync("run-summary.json", JSON.stringify(summary, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
   process.exit(code);
@@ -68,11 +87,17 @@ async function main() {
   log(`- Hinkal contract (from the SDK): ${HINKAL_BSC.hinkal}`);
   log(`- Proofs made: ${proveRemotely ? "in Hinkal's enclave" : "on this machine"}`);
 
-  const tunnel = await useNymIfOn();
-  log(`- Network: ${tunnel ? `through Nym's mixnet (tunnel up in ${(tunnel.setupMs / 1000).toFixed(1)} s)` : "direct"}`);
+  const tunnel = await step("Connect to Nym", () => useNymIfOn());
+  if (!tunnel) timings.pop();
+  const fastNym = (process.env.NYM_FAST ?? "").toLowerCase();
+  log(`- Network: ${tunnel ? `through Nym's mixnet${["on", "true", "1", "yes"].includes(fastNym) ? ", fast mode" : ""}` : "direct"}`);
 
-  const s = await connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely });
-  const [pub, priv, ready] = await Promise.all([publicBalances(s), privateUsdtBalance(s), readiness(s)]);
+  const s = await step("Sign in to Hinkal", () =>
+    connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely }),
+  );
+  const [pub, priv, ready] = await step("Read balances and Hinkal's fee", () =>
+    Promise.all([publicBalances(s), privateUsdtBalance(s), readiness(s)]),
+  );
 
   log(`- Hinkal supports BNB Chain: ${ready.chainSupported ? "yes" : "no"}`);
   log(`- Receive addresses on BNB Chain: ${ready.receiveAddressSupported ? "yes" : "no"}`);
@@ -103,7 +128,11 @@ async function main() {
 
   let result: SendResult;
   try {
-    result = plan.mode === "send" ? await sendViaSchedule(s, plan) : await sendViaShield(s, plan, ready.fee);
+    result = await step(plan.mode === "send" ? "Hinkal deposit (sent by the agent)" : "Hinkal deposit and withdrawals", () =>
+      plan.mode === "send" ? sendViaSchedule(s, plan) : sendViaShield(s, plan, ready.fee!),
+    );
+    const files = tunnel?.circuits?.downloads ?? [];
+    if (files.length) log(`- Proof files downloaded through Nym this run: ${files.map((f) => f.file).join(", ")}`);
   } catch (e) {
     log(`The send failed: ${(e as Error).message}`);
     log("Check the wallet on BscScan before running again; a deposit may have gone through.");
@@ -116,17 +145,23 @@ async function main() {
   if (result.scheduleId) {
     log(`- Hinkal schedule: ${result.scheduleId}`);
     const deadline = Date.now() + 15 * 60_000;
+    const sentAt = Date.now();
+    const doneAt = new Map<number, number>();
     let last = "";
     while (Date.now() < deadline) {
       const st = await scheduleStatus(s, result.scheduleId);
       const states = st.transactions.map((t) => t.status);
+      states.forEach((x, i) => {
+        if ((x === "completed" || x === "failed" || x === "deposit_failed") && !doneAt.has(i)) doneAt.set(i, Date.now() - sentAt);
+      });
       last = states.join(", ");
       if (states.every((x) => x === "completed" || x === "failed" || x === "deposit_failed")) {
+        st.transactions.forEach((_t, i) => timings.push([`Hinkal's relayer pays wallet ${i + 1} (after the deposit, checked every 5 s)`, doneAt.get(i) ?? 0]));
         for (const t of st.transactions) log(`- Payout ${t.status}: ${t.txHash ? SCAN + t.txHash : "no transaction"}`);
         summary.schedule = st;
         finish(summary, states.every((x) => x === "completed") ? 0 : 1);
       }
-      await new Promise((r) => setTimeout(r, 20_000));
+      await new Promise((r) => setTimeout(r, 5_000));
     }
     log(`- Still running after 15 minutes: ${last}. Hinkal may pay later; check BscScan.`);
   }

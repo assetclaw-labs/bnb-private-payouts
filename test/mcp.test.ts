@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { createServer } from "../src/mcp.ts";
+import { createServer, prefetchList } from "../src/mcp.ts";
 import type { PayoutDeps } from "../src/payout.ts";
 import { parseList, rootOf } from "../src/recipients.ts";
 import { memoryStore } from "../src/store.ts";
@@ -97,4 +97,11 @@ test("a payout runs, can be looked up, and a stranger is refused with a reason",
   assert.equal(refused.isError, true);
   assert.match(body(refused), /^Not paid: Not on the owner's list/);
   assert.equal(sent.length, 2);
+});
+
+test("proof circuits to load at startup", () => {
+  assert.deepEqual(prefetchList(undefined), ["1x2x1", "2x2x1"]);
+  assert.deepEqual(prefetchList("none"), []);
+  assert.equal(prefetchList("all"), "all");
+  assert.deepEqual(prefetchList("1x6x1, 2x6x1"), ["1x6x1", "2x6x1"]);
 });

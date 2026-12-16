@@ -29,6 +29,10 @@ on:
         description: "Send the RPC and Hinkal calls through Nym's mixnet"
         type: boolean
         default: false
+      nym_fast:
+        description: "With Nym on: fast mode, no cover traffic (lower latency, less protection)"
+        type: boolean
+        default: false
       confirm:
         description: "Type SEND to allow a send mode to move funds"
         required: false
@@ -54,11 +58,19 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
-      # Hinkal's proof files, kept between runs so they are downloaded once (through Nym when it's on).
+      # Hinkal's proof files, kept between runs. Through Nym they are far too slow to download
+      # (40 MB took over 15 minutes), so the first run fetches them directly as a setup step,
+      # before any payout call, the same way npm ci fetched the SDK.
       - uses: actions/cache@v4
+        id: circuits
         with:
           path: hinkal-circuits
           key: hinkal-circuits-${{ hashFiles('package-lock.json') }}
+      - name: Download Hinkal's proof files (first run only)
+        if: steps.circuits.outputs.cache-hit != 'true' && inputs.prove_locally
+        env:
+          NYM: "off"
+        run: npm run fetch-circuits
       - name: Run the Hinkal test
         env:
           BSC_TEST_KEY: ${{ secrets.BSC_TEST_KEY }}
@@ -69,6 +81,7 @@ jobs:
           PROVE_LOCALLY: ${{ inputs.prove_locally }}
           CONFIRM: ${{ inputs.confirm }}
           NYM: ${{ inputs.nym && 'on' || 'off' }}
+          NYM_FAST: ${{ inputs.nym_fast }}
         run: npm run spike
       - name: Keep the run summary
         if: always()

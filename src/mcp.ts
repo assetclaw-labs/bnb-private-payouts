@@ -10,6 +10,11 @@
 //   BSC_RPC_URL        optional; a public BSC RPC by default
 //   PROVE_LOCALLY      "false" to let Hinkal's server make the proofs; local by default
 //   NYM                "on" sends the agent's RPC and Hinkal calls through Nym's mixnet; off by default
+//   HINKAL_PREFETCH    proof circuits checked at startup when proving locally with Nym on
+//                      (default "1x2x1,2x2x1"; "all", or "none" to skip)
+//
+// Warm start: the server connects to Nym and signs in to Hinkal as soon as it starts, so the
+// first payout doesn't wait for either. It also checks that Hinkal's proof files are on disk.
 //
 // The server can't change the vault's limits, its recipient lists or withdraw from it.
 
@@ -26,7 +31,7 @@ import { formatAmount } from "./plan.ts";
 import { parseList, RecipientListError } from "./recipients.ts";
 import { fileStore } from "./store.ts";
 import { ethersVault } from "./vault.ts";
-import { useNymIfOn } from "./nym.ts";
+import { nymSettingsFromEnv, useNymIfOn } from "./nym.ts";
 
 const require = createRequire(import.meta.url);
 const { ethers } = require("ethers") as typeof EthersNs;
@@ -52,7 +57,7 @@ const json = (v: unknown) =>
   JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2);
 
 export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
-  const server = new McpServer({ name: "bnb-private-payouts", version: "0.2.0" });
+  const server = new McpServer({ name: "bnb-private-payouts", version: "0.3.0" });
 
   server.registerTool(
     "pay_privately",
@@ -137,12 +142,25 @@ export function depsFromEnv(env = process.env): () => Promise<PayoutDeps> {
       if (!ethers.isAddress(VAULT_ADDRESS)) throw new Error("VAULT_ADDRESS is not an address.");
       const list = parseList(JSON.parse(await readFile(RECIPIENT_LIST, "utf8")));
       // NYM=on: the agent's RPC and Hinkal calls go through Nym's mixnet. It fails rather than go direct.
-      await useNymIfOn(env);
+      const tunnel = await useNymIfOn(env);
+      const proveRemotely = (env.PROVE_LOCALLY ?? "true").toLowerCase() === "false";
       const session = await connect({
         rpcUrl: env.BSC_RPC_URL || DEFAULT_BSC_RPC,
         privateKey: AGENT_PRIVATE_KEY,
-        proveRemotely: (env.PROVE_LOCALLY ?? "true").toLowerCase() === "false",
+        proveRemotely,
       });
+      // Proof files: Nym's mixnet is far too slow for them (40 MB took over 15 minutes in our check),
+      // so they are a one-time setup download (npm run fetch-circuits with NYM=off). At start the
+      // agent checks they are on disk and says which are missing, instead of a slow download.
+      const expected = prefetchList(env.HINKAL_PREFETCH);
+      if (tunnel?.circuits && !proveRemotely && expected.length) {
+        const missing = tunnel.circuits.missing(expected);
+        if (missing.length)
+          console.error(
+            `Hinkal's proof files for ${missing.join(", ")} aren't in ${tunnel.circuits.dir}. A payout that needs one ` +
+              `will download it through Nym, which is very slow. Run "NYM=off npm run fetch-circuits" once first.`,
+          );
+      }
       return {
         vault: ethersVault(VAULT_ADDRESS, session.wallet),
         hinkal: hinkalPort(session),
@@ -156,7 +174,24 @@ export function depsFromEnv(env = process.env): () => Promise<PayoutDeps> {
     }));
 }
 
+/** Proof circuits checked at start: "1x2x1,2x2x1" by default; "all"; or "none". */
+export function prefetchList(raw: string | undefined): string[] | "all" {
+  const v = (raw ?? "1x2x1,2x2x1").trim();
+  if (v === "all") return "all";
+  if (v === "" || v === "none") return [];
+  return v.split(/[\s,]+/).filter(Boolean);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const server = createServer(depsFromEnv());
+  // stdout carries the MCP protocol, and Nym's tunnel writes its own log lines with console.log.
+  console.log = console.info = console.debug = console.error;
+  nymSettingsFromEnv(); // a bad NYM value stops the server here, before it starts
+  const getDeps = depsFromEnv();
+  const t0 = Date.now();
+  getDeps().then(
+    () => console.error(`Ready in ${((Date.now() - t0) / 1000).toFixed(1)} s.`),
+    (e) => console.error(`Warm start failed; it will be retried on the first tool call: ${(e as Error).message}`),
+  );
+  const server = createServer(getDeps);
   await server.connect(new StdioServerTransport());
 }

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AssetClaw private payouts on BNB Chain</title>
   <meta name="description" content="An AI agent pays a list of people in USDT on BNB Chain through Hinkal's shielded pool, from a vault with spending caps, so the payer and the people paid aren't linked on-chain.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23f0b90b%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -106,7 +107,7 @@
       <h2>Speed</h2>
       <p>Nym hides the agent's address but adds a few seconds to each call, so it's a setting you turn on, not the default. Measured from a GitHub runner on December 16, 2026, with Nym's cover traffic on.</p>
       <div class="table-scroll">
-      <table>
+      <table class="speed">
         <thead><tr><th>Call</th><th>Direct</th><th>Through Nym</th></tr></thead>
         <tbody>
           <tr><th>Connect to Nym (once, when the agent starts)</th><td>none</td><td>5.5 to 8.4 s</td></tr>

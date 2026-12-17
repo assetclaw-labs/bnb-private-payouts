@@ -2,7 +2,7 @@
 // It signs nothing and sends nothing anywhere except read-only calls to public BNB Chain nodes.
 
 import { ethers } from "./vendor/ethers.min.js";
-import { makeLib } from "./lib.js";
+import { makeLib } from "./lib.js?v=2";
 
 const lib = makeLib(ethers);
 const $ = (id) => document.getElementById(id);

@@ -161,11 +161,15 @@ turns it on. To keep payouts fast with it on:
 Actions > Nym routing check > Run workflow. It needs no secrets and sends nothing. It runs the
 agent's read-only calls twice in one process, first direct and then through Nym: an IP echo, BNB
 Chain's latest block, and a Hinkal sign-in with a brand-new empty wallet that reads today's fee. It also
-measures proof-file download speed: one whole circuit direct, and two minutes of the same file
-through Nym. It logs every direct connection the process
-opens, and fails if any of those calls reaches the RPC, Hinkal or the IP service directly while
-Nym is on. The run summary has the timings side by side,
-and `nym-check.json` keeps the full log.
+reads the demo vault on BNB Chain's test network as the agent does before a payout, and measures
+proof-file download speed: one whole circuit direct, and two minutes of the same file through Nym.
+It logs every direct connection the process opens, and fails if, while Nym is on, any call reaches
+an RPC, Hinkal or the IP service directly, or the process connects to any host that isn't part of
+Nym. With Nym on, the agent also runs a guard ([src/guard.ts](src/guard.ts)) that stops a direct
+connection to the RPC or Hinkal before it is made; the check makes one deliberate direct call to
+the RPC and fails unless the guard stops it. The run summary has the timings side by side, and
+`nym-check.json` keeps the full log. The [routing report](ROUTING_REPORT.md) lists every flow,
+the clearnet exceptions and the results.
 
 First run, December 16, 2026 (run 1, before the proof-file download was added): passed. The IP
 service saw the GitHub runner's address direct and a Nym exit through Nym. BNB Chain's latest

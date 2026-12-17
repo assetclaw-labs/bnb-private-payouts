@@ -14,11 +14,15 @@
 //
 // - Hinkal's proof files, which the SDK would otherwise download in a worker thread with its own
 //   HTTP client, are fetched through the same transport and kept on disk (see circuits.ts).
+// - Bypass prevention: a guard (guard.ts) refuses any direct connection to the RPC or to Hinkal
+//   before it is made, so a call that misses the routing fails instead of leaking the address.
 
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type * as EthersNs from "ethers";
 import { CircuitCache, DEFAULT_CIRCUITS_DIR, useCircuitCache } from "./circuits.ts";
+import { DEFAULT_BSC_RPC } from "./config.ts";
+import { agentHosts, guardDirect, type Guard } from "./guard.ts";
 
 const require = createRequire(import.meta.url);
 const { FetchRequest } = require("ethers") as typeof EthersNs;
@@ -125,6 +129,8 @@ export interface NymTunnel {
   setupMs: number;
   /** Hinkal's proof files, fetched through Nym. Set once traffic is routed. */
   circuits?: CircuitCache;
+  /** Refuses direct connections to the RPC and Hinkal. Set once traffic is routed. */
+  guard?: Guard;
   stop(): Promise<void>;
 }
 
@@ -165,5 +171,12 @@ export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<
   if (!s.enabled) return null;
   const tunnel = await startNym(s);
   tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir);
+  const guard = guardDirect(agentHosts([env.BSC_RPC_URL ?? "", DEFAULT_BSC_RPC]));
+  tunnel.guard = guard;
+  const stop = tunnel.stop;
+  tunnel.stop = async () => {
+    guard.stop();
+    await stop();
+  };
   return tunnel;
 }

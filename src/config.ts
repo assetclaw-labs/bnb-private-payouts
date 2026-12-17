@@ -37,3 +37,13 @@ export const MIN_GAS_WEI = 500_000_000_000_000n;
 
 /** Longest a payout may be spread over, so Hinkal's relayer pays recipients at different times. */
 export const MAX_SPREAD_MINUTES = 24 * 60;
+
+/**
+ * The demo vault on BNB Chain testnet (chain 97), from agent-budget-vault deployments/bsc-testnet.json.
+ * The Nym check reads it as the agent would, with no key.
+ */
+export const DEMO_VAULT_TESTNET = {
+  chainId: 97,
+  address: "0x2499D3eb3dDC09eDD0D895CBcA26756EF6Fa7485",
+  rpc: "https://bsc-testnet-rpc.publicnode.com",
+} as const;

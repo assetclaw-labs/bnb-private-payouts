@@ -1,6 +1,6 @@
 {
   "name": "@assetclaw/bnb-private-payouts",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "An AI agent pays a list of people from its capped budget vault on BNB Chain, privately, through Hinkal, with its own traffic optionally sent through Nym.",
   "license": "MIT",
   "type": "module",

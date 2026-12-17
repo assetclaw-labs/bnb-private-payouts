@@ -2,9 +2,11 @@ name: Nym routing check
 
 # Manual only, needs no secrets and sends nothing. Runs the agent's read-only calls (an IP
 # echo, BNB Chain's latest block, a Hinkal sign-in with a new empty wallet and today's fee,
-# and a download of one of Hinkal's proof circuits)
+# a read of the demo vault on BNB Chain testnet, and a download of one of Hinkal's proof circuits)
 # first direct, then through Nym's mixnet, and logs every direct connection the process opens.
-# It fails if any of those calls reaches the RPC, Hinkal or the IP service directly while Nym is on.
+# It fails if, while Nym is on, a call reaches an RPC, Hinkal or the IP service directly, the
+# process connects to a host that isn't Nym, or the bypass guard fails to stop a deliberate
+# direct call to the RPC.
 
 on:
   workflow_dispatch:

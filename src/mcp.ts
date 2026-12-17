@@ -58,7 +58,7 @@ const json = (v: unknown) =>
   JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2);
 
 export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
-  const server = new McpServer({ name: "bnb-private-payouts", version: "0.4.0" });
+  const server = new McpServer({ name: "bnb-private-payouts", version: "0.5.0" });
 
   server.registerTool(
     "pay_privately",

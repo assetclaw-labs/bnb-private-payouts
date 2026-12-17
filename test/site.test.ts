@@ -37,3 +37,18 @@ test("the demo page's cost matches the agent's fee rule", () => {
   assert.equal(c.wallets, 3);
   assert.throws(() => lib.cost(["0"], fee, 18), /more than zero/);
 });
+
+test("every script the demo page loads parses as a module", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const dir = new URL("../site/", import.meta.url);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "site-parse-"));
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".js"))) {
+    const copy = path.join(tmp, f.replace(/\.js$/, ".mjs"));
+    fs.copyFileSync(new URL(f, dir), copy);
+    const r = spawnSync(process.execPath, ["--check", copy], { encoding: "utf8" });
+    assert.equal(r.status, 0, `site/${f} has a syntax error:\n${r.stderr}`);
+  }
+});

@@ -79,7 +79,7 @@ function listTool() {
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob([JSON.stringify({ recipients }, null, 2) + "\n"], { type: "application/json" }));
       out.innerHTML =
-        `<p>${recipients.length} wallet${recipients.length === 1 ? "" : "s"}. The fingerprint to set on your vault with <code>setPrivateRecipientsRoot</code>, an owner action that takes effect after 48 hours:</p>` +
+        `<p>${recipients.length} wallet${recipients.length === 1 ? "" : "s"}. The fingerprint to set on your vault. Paste it in when you create the vault and it applies at once; changing it later is an owner action that waits 48 hours:</p>` +
         `<p class="mono">${esc(root)}</p>` +
         `<p><a class="button" download="recipients.json" href="${url}">Download recipients.json</a></p>` +
         `<p class="muted">Keep this file private and give it to your agent as RECIPIENT_LIST. It holds the salts; anyone with it can check which wallets are on your list.</p>`;
@@ -96,7 +96,7 @@ async function volume() {
     const v = await r.json();
     const t = (v.totals || []).filter((x) => x.chainId === 56);
     if (t.length === 0) {
-      box.innerHTML = '<p class="big">No agent payouts yet</p><p class="muted">The test payout above was sent by the test script, which doesn't count toward the agent's volume.</p>';
+      box.innerHTML = "<p class=\"big\">No agent payouts yet</p><p class=\"muted\">The test payouts above were sent by the test script, which doesn't count toward the agent's volume.</p>";
       return;
     }
     box.innerHTML =

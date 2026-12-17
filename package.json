@@ -16,7 +16,8 @@
     "make-list": "node scripts/make-recipient-list.ts",
     "nym-check": "node scripts/nym-check.ts",
     "fetch-circuits": "node scripts/fetch-circuits.ts",
-    "volume": "node scripts/volume.ts"
+    "volume": "node scripts/volume.ts",
+    "agent-payout": "node scripts/agent-payout.ts"
   },
   "dependencies": {
     "@hinkal/common": "0.4.1",

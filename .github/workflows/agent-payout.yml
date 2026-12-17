@@ -1,0 +1,97 @@
+name: Agent payout from the vault (BNB Chain mainnet)
+
+# Manual only. The full path: your vault pays the agent within its caps, the agent puts the total
+# into Hinkal's shielded pool, and Hinkal's relayer pays every wallet on your private list.
+# Run mode "check" first: it reads the vault, the list and Hinkal's fee and sends nothing.
+# "pay" moves real USDT on BNB Chain and needs "confirm" typed as SEND.
+#
+# Secrets: BSC_TEST_KEY (the agent's own test wallet, holding a little BNB for gas) and
+# RECIPIENT_LIST (the whole recipients.json the demo page made, salts included). The list stays
+# a secret so the wallets you pay never show in a run's inputs or log.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check (no sends) or pay"
+        type: choice
+        options: [check, pay]
+        default: check
+      vault:
+        description: "Your vault's address on BNB Chain"
+        required: true
+      amount_each:
+        description: "USDT per wallet on your list: one amount for all (0.2), or one per wallet in list order (0.1,0.3). Total capped at 10"
+        required: true
+        default: "0.2"
+      spread_minutes:
+        description: "Let Hinkal spread the payments over this many minutes (0 = right away)"
+        required: false
+        default: "0"
+      nym:
+        description: "Send the agent's RPC and Hinkal calls through Nym's mixnet"
+        type: boolean
+        default: false
+      confirm:
+        description: "Type SEND to allow pay mode to move funds"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hinkal-spike
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - uses: actions/cache@v4
+        id: circuits
+        with:
+          path: hinkal-circuits
+          key: hinkal-circuits-payout-v2-${{ hashFiles('package-lock.json', 'src/circuits.ts') }}
+      - name: Download Hinkal's proof files (first run only)
+        if: steps.circuits.outputs.cache-hit != 'true'
+        env:
+          NYM: "off"
+        run: npm run fetch-circuits
+      - name: Write the private list to a file only this job can read
+        env:
+          LIST: ${{ secrets.RECIPIENT_LIST }}
+        run: |
+          umask 077
+          printf '%s' "$LIST" > "$RUNNER_TEMP/recipients.json"
+      - name: Run the agent payout
+        env:
+          AGENT_PRIVATE_KEY: ${{ secrets.BSC_TEST_KEY }}
+          RECIPIENT_LIST: ${{ runner.temp }}/recipients.json
+          PAYOUT_STORE: ${{ runner.temp }}/payouts.json
+          BSC_RPC_URL: ${{ vars.BSC_RPC_URL }}
+          VAULT_ADDRESS: ${{ inputs.vault }}
+          MODE: ${{ inputs.mode }}
+          AMOUNT_EACH: ${{ inputs.amount_each }}
+          SPREAD_MINUTES: ${{ inputs.spread_minutes }}
+          PROVE_LOCALLY: "true"
+          CONFIRM: ${{ inputs.confirm }}
+          NYM: ${{ inputs.nym && 'on' || 'off' }}
+          NYM_LOG: 'on'
+        run: npm run agent-payout
+      - name: Keep the run summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-summary
+          path: run-summary.json
+          if-no-files-found: ignore

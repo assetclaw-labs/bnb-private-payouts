@@ -20,7 +20,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type * as EthersNs from "ethers";
-import { CircuitCache, DEFAULT_CIRCUITS_DIR, useCircuitCache } from "./circuits.ts";
+import { CircuitCache, DEFAULT_CIRCUITS_DIR, PAYOUT_CIRCUITS, useCircuitCache } from "./circuits.ts";
 import { DEFAULT_BSC_RPC } from "./config.ts";
 import { agentHosts, guardDirect, type Guard } from "./guard.ts";
 import { preloadSnapshot, type SnapshotPreload } from "./snapshots.ts";
@@ -194,7 +194,28 @@ export interface NymTunnel {
   guard?: Guard;
   /** Hinkal's public pool snapshot, fetched directly before the tunnel when proofs are made locally. */
   snapshot?: SnapshotPreload;
+  /** Hinkal's proof files for a payout: how many were already on disk, and which were fetched directly before the tunnel. */
+  proofFiles?: ProofFilesPreload;
   stop(): Promise<void>;
+}
+
+export interface ProofFilesPreload {
+  /** Files a payout can use. */
+  total: number;
+  /** Files that weren't on disk and were downloaded directly, before the tunnel. */
+  downloaded: { file: string; bytes: number; ms: number }[];
+}
+
+/**
+ * Makes sure every proof file a payout can use is on disk, downloading any missing one directly.
+ * Like the pool snapshot, these are public files, the same for every Hinkal user, and the request
+ * carries nothing about the agent. Through Nym a 40 MB file took over 15 minutes, so a payout that
+ * found one missing stalled in its deposit step.
+ */
+export async function preloadProofFiles(dir: string, names = PAYOUT_CIRCUITS): Promise<ProofFilesPreload> {
+  const direct = new CircuitCache(fetch, dir);
+  const files = await direct.prefetch(names);
+  return { total: files.length, downloaded: direct.downloads };
 }
 
 /** Brings up the Nym tunnel. Node.js 22 or later. One tunnel per process. */
@@ -235,8 +256,12 @@ export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<
   // Proving locally needs Hinkal's pool snapshot, which stalls through Nym (see snapshots.ts).
   const provingLocally = (env.PROVE_LOCALLY ?? "true").toLowerCase() !== "false";
   const snapshot = provingLocally && (env.HINKAL_SNAPSHOT_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadSnapshot() : undefined;
+  // The same for the proof files a payout needs (see preloadProofFiles).
+  const proofFiles =
+    provingLocally && (env.HINKAL_PROOFS_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadProofFiles(s.circuitsDir) : undefined;
   const tunnel = await startNym(s);
   tunnel.snapshot = snapshot;
+  tunnel.proofFiles = proofFiles;
   tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir, ON.has((env.NYM_LOG ?? "").trim().toLowerCase()));
   const guard = guardDirect(agentHosts([env.BSC_RPC_URL ?? "", DEFAULT_BSC_RPC]));
   tunnel.guard = guard;

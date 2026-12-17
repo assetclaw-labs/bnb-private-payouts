@@ -44,6 +44,33 @@ export function evmCircuitNames(): string[] {
   return [...names];
 }
 
+/**
+ * Every proof circuit a one-token payout on BNB Chain can use. The deposit and each payment are
+ * proved with a main circuit (1 token, 2 or 6 notes in, 1 or 2 out, or Min0), and each payment
+ * also proves the note it spends with a commitment calculator. Before December 17 only 1x2x1 and
+ * 2x2x1 were downloaded ahead, so a payout through Nym fetched the rest through the mixnet and
+ * stalled for minutes.
+ */
+export const PAYOUT_CIRCUITS = [
+  "1x2x1",
+  "1x2x2",
+  "1x6x1",
+  "1x6x2",
+  "2x2x1",
+  "Min0",
+  "commitmentCalculator1x2",
+  "commitmentCalculator1x6",
+];
+
+/** The .wasm and .zkey URLs of a circuit: a main EVM circuit ("1x2x1") or a full name ("commitmentCalculator1x2"). */
+export function circuitFileUrls(name: string): [string, string] {
+  const urls = hinkalCircuitUrls();
+  const base = /^[0-9]+x[0-9]+x[0-9]+$|^Min0$/.test(name) ? `mainEVMCircuit${name}` : name;
+  const pair: [string, string] = [urls[`${base}v4Wasm`], urls[`${base}v4Zkey`]];
+  if (!pair[0] || !pair[1]) throw new Error(`Hinkal has no EVM circuit named ${name}.`);
+  return pair;
+}
+
 /** Only Hinkal's own https proof files, never anything else a caller passes in. */
 export function isHinkalProofFile(url: string): boolean {
   let u: URL;
@@ -91,6 +118,7 @@ export class CircuitCache {
 
   private async download(url: string, file: string): Promise<string> {
     mkdirSync(this.dir, { recursive: true });
+    console.log(`[proof file] downloading ${basename(file)}`);
     const t0 = Date.now();
     const res = await this.fetchFn(url, { signal: AbortSignal.timeout(this.timeoutMs) });
     if (!res.ok || !res.body) throw new Error(`Downloading ${basename(file)} failed: HTTP ${res.status}`);
@@ -107,29 +135,29 @@ export class CircuitCache {
     return file;
   }
 
-  /** The named EVM circuits whose two files aren't in the folder yet. Downloads nothing. */
+  /** The named circuits whose two files aren't in the folder yet. Downloads nothing. */
   missing(names: string[] | "all"): string[] {
-    const urls = hinkalCircuitUrls();
     const wanted = names === "all" ? evmCircuitNames() : names;
-    return wanted.filter((n) =>
-      [urls[`mainEVMCircuit${n}v4Wasm`], urls[`mainEVMCircuit${n}v4Zkey`]].some((u) => {
-        if (!u) return true;
+    return wanted.filter((n) => {
+      let pair: [string, string];
+      try {
+        pair = circuitFileUrls(n);
+      } catch {
+        return true;
+      }
+      return pair.some((u) => {
         const file = join(this.dir, basename(new URL(u).pathname));
         return !(existsSync(file) && statSync(file).size > 0);
-      }),
-    );
+      });
+    });
   }
 
-  /** Downloads both files of each named EVM circuit ahead of time ("all" for every EVM circuit). */
+  /** Downloads both files of each named circuit ahead of time ("all" for every main EVM circuit). */
   async prefetch(names: string[] | "all"): Promise<string[]> {
-    const urls = hinkalCircuitUrls();
     const wanted = names === "all" ? evmCircuitNames() : names;
+    const pairs = wanted.map((n) => circuitFileUrls(n)); // an unknown name stops before any download
     const out: string[] = [];
-    for (const n of wanted) {
-      const pair = [urls[`mainEVMCircuit${n}v4Wasm`], urls[`mainEVMCircuit${n}v4Zkey`]];
-      if (!pair[0] || !pair[1]) throw new Error(`Hinkal has no EVM circuit named ${n}.`);
-      for (const u of pair) out.push(await this.local(u));
-    }
+    for (const pair of pairs) for (const u of pair) out.push(await this.local(u));
     return out;
   }
 }

@@ -103,6 +103,16 @@ async function main() {
     const { bytes, ms } = tunnel.snapshot;
     log(`- Hinkal's public pool snapshot for BNB Chain: ${(bytes / 1e6).toFixed(1)} MB, fetched directly before Nym in ${(ms / 1000).toFixed(1)} s`);
   }
+  if (tunnel?.proofFiles) {
+    const { total, downloaded } = tunnel.proofFiles;
+    const mb = downloaded.reduce((a, d) => a + d.bytes, 0) / 1e6;
+    const secs = downloaded.reduce((a, d) => a + d.ms, 0) / 1000;
+    log(
+      downloaded.length
+        ? `- Hinkal's proof files for a payout: ${total} on disk; ${downloaded.length} were missing and fetched directly before Nym (${mb.toFixed(1)} MB in ${secs.toFixed(1)} s)`
+        : `- Hinkal's proof files for a payout: all ${total} already on disk`,
+    );
+  }
 
   const signInLimitMin = Number(process.env.SIGN_IN_LIMIT_MIN || 8);
   const s = await step("Sign in to Hinkal", () =>

@@ -59,13 +59,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # Hinkal's proof files, kept between runs. Through Nym they are far too slow to download
-      # (40 MB took over 15 minutes), so the first run fetches them directly as a setup step,
-      # before any payout call, the same way npm ci fetched the SDK.
+      # (40 MB took over 15 minutes), so the first run fetches every file a payout can use directly
+      # as a setup step, before any payout call, the same way npm ci fetched the SDK. The cache key
+      # changes with src/circuits.ts, so a new file in that list is fetched on the next run.
       - uses: actions/cache@v4
         id: circuits
         with:
           path: hinkal-circuits
-          key: hinkal-circuits-${{ hashFiles('package-lock.json') }}
+          key: hinkal-circuits-payout-v2-${{ hashFiles('package-lock.json', 'src/circuits.ts') }}
       - name: Download Hinkal's proof files (first run only)
         if: steps.circuits.outputs.cache-hit != 'true' && inputs.prove_locally
         env:

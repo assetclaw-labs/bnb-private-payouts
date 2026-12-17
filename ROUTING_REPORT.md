@@ -18,12 +18,12 @@ had cover traffic on. Runs 4 to 6 passed: every call went through Nym.
 | BNB Chain JSON-RPC: balances, gas, the agent's transactions | Every payout | Mixnet | ethers' transport is replaced with Nym's `mixGetUrl` for the whole process, covering our calls and the Hinkal SDK's (one shared copy of ethers). |
 | Vault reads and the vault's payment to the agent | Every payout | Mixnet | The same RPC path. |
 | Hinkal API: sign-in, fee, pool data, relayer, the payout schedule | Every payout | Mixnet | The SDK's shared HTTP client and its axios defaults are replaced with Nym's `mixFetch`. |
-| Hinkal proof files while proving | Every payout | No network | Read from the local cache. A missing file is fetched through Nym. |
+| Hinkal proof files while proving | Every payout | No network | Read from the local cache. With local proving, every file a payout can use (main circuits 1x2x1, 1x2x2, 1x6x1, 1x6x2, 2x2x1, Min0 and commitment calculators 1x2 and 1x6) is checked on disk when the agent starts, and any missing one is fetched directly then, before the tunnel. `HINKAL_PROOFS_DIRECT=off` turns this off, and a missing file is then fetched through Nym. |
 | Hinkal's pool snapshot for BNB Chain (public: every deposit and spent note, a few MB) | When the agent starts, with local proving | Clearnet, once | Through Nym the download stalls and the sign-in never finishes. The request carries no wallet, key or payout data, only that this machine uses Hinkal on BNB Chain, the same as the proof-file download. Newer pool events still come from the RPC through Nym. `HINKAL_SNAPSHOT_DIRECT=off` turns this off. |
 | AI client to agent | Every request | No network | MCP over stdio on the same machine. |
 | Nym directory (`validator.nymtech.net`) | Tunnel start | Clearnet | Needed to find the mixnet before it can be used. It shows only that this machine uses Nym. |
 | Nym entry gateway | While the tunnel is up | Clearnet | The mixnet's first hop. It sees this machine's address, but not where the traffic goes or what it says. |
-| Hinkal proof files, first download | Once, at setup | Clearnet | 40.7 MB per circuit. Through Nym one didn't finish in 15 minutes (run 2), and no bytes arrived in 2 minutes (runs 3 to 6), against about 3 s direct. The files are public and the same for every user, so the download shows only that some address installed them, not when or what the agent pays. |
+| Hinkal proof files, first download | Once, at setup, or at start if one is missing | Clearnet | 40.7 MB per circuit. Through Nym one didn't finish in 15 minutes (run 2), and no bytes arrived in 2 minutes (runs 3 to 6), against about 3 s direct. The files are public and the same for every user, so the download shows only that some address installed them, not when or what the agent pays. |
 | npm packages | Once, at install | Clearnet | Installing the software, not the agent at run time. |
 
 Out of scope: the demo page is a static site that reads public chain data in the visitor's
@@ -106,3 +106,8 @@ npm run nym-check     # Node.js 22 or later; writes nym-check.json
 ```
 
 Or Actions > Nym routing check > Run workflow, which keeps `nym-check.json` as an artifact.
+
+### December 17: why the Nym payout stalled in its deposit step
+
+Runs 7 and 9 signed in through Nym in about 15 s, then sat in the deposit step for over 8 minutes. The per-call log of run 9 shows every Hinkal and RPC call through Nym answering in about 1 s; after the last root-hash read, the only traffic was Hinkal's background event poll every 5 s. The stall was a proof-file download: each payment also proves the note it spends with the `commitmentCalculator1x2` circuit, which the setup step never downloaded (it fetched only 1x2x1 and 2x2x1). With Nym on, the cache fetched it through the mixnet, which doesn't finish large files (run 7 ended with the tunnel's "error reading a body from connection"). Nym off downloads it directly in seconds, which is why run 5 paid in 45 s. The fix downloads every proof file a payout can use ahead, directly, as for the pool snapshot, and logs any proof-file download when it starts.
+

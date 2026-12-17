@@ -25,6 +25,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { DEFAULT_BSC_RPC, MAX_PAYOUT_RECIPIENTS, MAX_SPREAD_MINUTES, USDT_BSC } from "./config.ts";
+import { PAYOUT_CIRCUITS } from "./circuits.ts";
 import { connect, hinkalPort } from "./hinkal.ts";
 import { type PayoutDeps, PayoutError, payPrivately, quotePayout } from "./payout.ts";
 import { formatAmount } from "./plan.ts";
@@ -195,9 +196,10 @@ export function depsFromEnv(env = process.env): () => Promise<PayoutDeps> {
     }));
 }
 
-/** Proof circuits checked at start: "1x2x1,2x2x1" by default; "all"; or "none". */
+/** Proof circuits checked at start: every circuit a payout can use by default; "all"; "none"; or a list. */
 export function prefetchList(raw: string | undefined): string[] | "all" {
-  const v = (raw ?? "1x2x1,2x2x1").trim();
+  if (raw === undefined) return [...PAYOUT_CIRCUITS];
+  const v = raw.trim();
   if (v === "all") return "all";
   if (v === "" || v === "none") return [];
   return v.split(/[\s,]+/).filter(Boolean);

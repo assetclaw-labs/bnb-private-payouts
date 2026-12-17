@@ -1,6 +1,6 @@
 // Downloads Hinkal's proof files ahead of time, so the agent's first payout doesn't wait for them.
 //
-//   npm run fetch-circuits                 two small EVM circuits (1x2x1, 2x2x1)
+//   npm run fetch-circuits                 every circuit a payout can use (PAYOUT_CIRCUITS)
 //   npm run fetch-circuits -- all          every EVM circuit
 //   npm run fetch-circuits -- 1x6x1 2x6x1  the ones named
 //
@@ -9,11 +9,11 @@
 // check. NYM=on still works if you'd rather wait.
 // They go in HINKAL_CIRCUITS_DIR (default ./hinkal-circuits). Files already there are kept.
 
-import { CircuitCache, evmCircuitNames } from "../src/circuits.ts";
+import { CircuitCache, evmCircuitNames, PAYOUT_CIRCUITS } from "../src/circuits.ts";
 import { nymSettingsFromEnv, useNymIfOn } from "../src/nym.ts";
 
 const args = process.argv.slice(2);
-const names = args[0] === "all" ? "all" : args.length ? args : ["1x2x1", "2x2x1"];
+const names = args[0] === "all" ? "all" : args.length ? args : PAYOUT_CIRCUITS;
 
 try {
   const settings = nymSettingsFromEnv();

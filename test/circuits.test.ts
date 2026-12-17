@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { CircuitCache, evmCircuitNames, hinkalCircuitUrls, isHinkalProofFile, useCircuitCache } from "../src/circuits.ts";
+import { CircuitCache, circuitFileUrls, evmCircuitNames, hinkalCircuitUrls, isHinkalProofFile, PAYOUT_CIRCUITS, useCircuitCache } from "../src/circuits.ts";
 import type { FetchFn } from "../src/nym.ts";
 
 const require = createRequire(import.meta.url);
@@ -77,6 +77,26 @@ test("when Hinkal's SDK proves locally, its worker gets the local files, not a d
     assert.equal(given[0].wasmFilePath, join(dir, "mainEVMCircuit1x2x1-4.wasm"));
     assert.equal(given[0].zKeyFilePath, join(dir, "mainEVMCircuit1x2x1_final-4.zkey"));
     assert.deepEqual(given[0].input, { any: "input" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every proof circuit a payout can use is one of Hinkal's files, commitment calculators included", async () => {
+  for (const name of PAYOUT_CIRCUITS) {
+    const [wasm, zkey] = circuitFileUrls(name);
+    assert.ok(isHinkalProofFile(wasm) && wasm.endsWith(".wasm"), name);
+    assert.ok(isHinkalProofFile(zkey) && zkey.endsWith(".zkey"), name);
+  }
+  assert.ok(PAYOUT_CIRCUITS.includes("commitmentCalculator1x2"));
+  const dir = mkdtempSync(join(tmpdir(), "circuits-"));
+  try {
+    const calls: string[] = [];
+    const cache = new CircuitCache(fakeFetch(calls), dir);
+    assert.deepEqual(cache.missing(["commitmentCalculator1x2"]), ["commitmentCalculator1x2"]);
+    await cache.prefetch(["commitmentCalculator1x2"]);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(cache.missing(["commitmentCalculator1x2", "1x2x1"]), ["1x2x1"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

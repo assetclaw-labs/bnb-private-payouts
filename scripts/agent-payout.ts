@@ -68,8 +68,13 @@ async function main() {
   if (!process.env.RECIPIENT_LIST) throw new PayoutError(["The RECIPIENT_LIST secret is empty."]);
 
   let list;
+  const listText = readFileSync(process.env.RECIPIENT_LIST, "utf8").trim();
+  if (/^0x[0-9a-fA-F]*$/.test(listText))
+    throw new PayoutError([
+      "The RECIPIENT_LIST secret holds the fingerprint, not the list. Paste the whole recipients.json file there instead (it starts with {). The fingerprint goes on the vault page.",
+    ]);
   try {
-    list = parseList(JSON.parse(readFileSync(process.env.RECIPIENT_LIST, "utf8")));
+    list = parseList(JSON.parse(listText));
   } catch (e) {
     throw new PayoutError([`The RECIPIENT_LIST secret isn't a recipient list the demo page made. (${(e as Error).message})`]);
   }

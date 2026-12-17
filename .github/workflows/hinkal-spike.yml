@@ -82,6 +82,7 @@ jobs:
           CONFIRM: ${{ inputs.confirm }}
           NYM: ${{ inputs.nym && 'on' || 'off' }}
           NYM_FAST: ${{ inputs.nym_fast }}
+          NYM_LOG: 'on'
         run: npm run spike
       - name: Keep the run summary
         if: always()

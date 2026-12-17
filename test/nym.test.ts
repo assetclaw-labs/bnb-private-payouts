@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type * as EthersNs from "ethers";
-import { hinkalHttp, nymSettingsFromEnv, routeTraffic, type FetchFn, type GetUrlFn } from "../src/nym.ts";
+import { hinkalHttp, nymSettingsFromEnv, redactPath, routeTraffic, type FetchFn, type GetUrlFn } from "../src/nym.ts";
 
 const require = createRequire(import.meta.url);
 const { ethers } = require("ethers") as typeof EthersNs;
@@ -57,4 +57,12 @@ test("with routing on, RPC calls and Hinkal's API calls all go through the given
     "fetch POST enclave-server.hinkal.io",
     "fetch GET api.hinkal.io",
   ]);
+});
+
+test("logged paths keep the host and route but cut addresses and queries", () => {
+  assert.equal(
+    redactPath("https://api.example.io/v1/balances/0xac20f5c82C94e6cB49980B18c38c0cAF0C11B5B6?key=secret"),
+    "api.example.io/v1/balances/0x…",
+  );
+  assert.equal(redactPath("not a url"), "?");
 });

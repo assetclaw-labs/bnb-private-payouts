@@ -99,12 +99,72 @@ export function hinkalHttp() {
   return { httpClient: mod.httpClient, axios: sdkRequire("axios") as AxiosLike };
 }
 
+/** Hex strings of 20 bytes or more (addresses, hashes) are cut from logged paths. */
+export function redactPath(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.host}${u.pathname.replace(/0x[0-9a-fA-F]{40,}/g, "0x…")}`;
+  } catch {
+    return "?";
+  }
+}
+
+let callNo = 0;
+function logCall(what: string, t0: number, outcome: string) {
+  console.log(`[nym call ${++callNo}] ${what} · ${((Date.now() - t0) / 1000).toFixed(1)} s · ${outcome}`);
+}
+
+/** Logs each Hinkal API call through Nym: host and path (addresses cut), time, status, size. */
+function loggedFetch(fetchFn: FetchFn): FetchFn {
+  return async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const what = `${(init?.method ?? "GET").toUpperCase()} ${redactPath(url)}`;
+    const t0 = Date.now();
+    try {
+      const res = await fetchFn(input, init);
+      const len = res.headers.get("content-length");
+      logCall(what, t0, `${res.status}${len ? `, ${len} bytes` : ""}`);
+      return res;
+    } catch (e) {
+      logCall(what, t0, `failed: ${(e as Error).message}`);
+      throw e;
+    }
+  };
+}
+
+/** Logs each JSON-RPC call through Nym by method name only (no parameters), with time and outcome. */
+function loggedGetUrl(getUrl: GetUrlFn): GetUrlFn {
+  return async (req, signal) => {
+    let methods = "?";
+    try {
+      const body = JSON.parse(new TextDecoder().decode(req.body ?? new Uint8Array()));
+      methods = (Array.isArray(body) ? body : [body]).map((b: { method?: string }) => b.method ?? "?").join(",");
+    } catch {
+      // not JSON-RPC
+    }
+    const what = `RPC ${methods}`;
+    const t0 = Date.now();
+    try {
+      const res = await getUrl(req, signal);
+      logCall(what, t0, `${res.statusCode}, ${res.body?.length ?? 0} bytes`);
+      return res;
+    } catch (e) {
+      logCall(what, t0, `failed: ${(e as Error).message}`);
+      throw e;
+    }
+  };
+}
+
 /**
  * Sends every ethers JSON-RPC call, every Hinkal SDK API call and every download of Hinkal's proof
  * files in this process through the given functions. Call it before the first network call; it can
  * run before or after the SDK loads. Returns the proof-file cache.
  */
-export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn, circuitsDir = DEFAULT_CIRCUITS_DIR): CircuitCache {
+export function routeTraffic(fetchFn: FetchFn, getUrl: GetUrlFn, circuitsDir = DEFAULT_CIRCUITS_DIR, logCalls = false): CircuitCache {
+  if (logCalls) {
+    fetchFn = loggedFetch(fetchFn);
+    getUrl = loggedGetUrl(getUrl);
+  }
   FetchRequest.registerGetUrl(getUrl);
   const { httpClient, axios } = hinkalHttp();
   const env = { fetch: fetchFn, Request, Response };
@@ -177,7 +237,7 @@ export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<
   const snapshot = provingLocally && (env.HINKAL_SNAPSHOT_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadSnapshot() : undefined;
   const tunnel = await startNym(s);
   tunnel.snapshot = snapshot;
-  tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir);
+  tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir, ON.has((env.NYM_LOG ?? "").trim().toLowerCase()));
   const guard = guardDirect(agentHosts([env.BSC_RPC_URL ?? "", DEFAULT_BSC_RPC]));
   tunnel.guard = guard;
   const stop = tunnel.stop;

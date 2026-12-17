@@ -20,7 +20,7 @@
         <li>Recipient list kept off-chain</li>
         <li>Optional Nym routing</li>
       </ul>
-      <p class="links"><a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a> <a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Nym routing report</a> <a class="button ghost" href="#try">Try it in your browser</a></p>
+      <p class="links"><a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a> <a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Nym routing report</a> <a class="button" href="#proof">Payout on BscScan</a> <a class="button ghost" href="#try">Try it in your browser</a></p>
     </div>
   </header>
 
@@ -33,6 +33,22 @@
         <li><span class="step">3</span><div><h3>The vault pays the agent, the agent pays Hinkal</h3><p>The vault sends the agent what the batch costs, within its caps. The agent puts that total into Hinkal's shielded pool in one deposit.</p><p class="seen">On-chain: one total into Hinkal, and when</p></div></li>
         <li><span class="step">4</span><div><h3>Hinkal pays each wallet</h3><p>Hinkal's relayer pays each wallet from the pool, at different times if you choose. Each wallet gets its exact amount; Hinkal's fee is added on top.</p><p class="seen">On-chain: payments out of Hinkal's pool, not linked to your vault</p></div></li>
       </ol>
+    </section>
+
+    <section id="proof">
+      <h2>A real payout on BNB Chain</h2>
+      <p>On December 17, 2026 our test paid two wallets 0.4 and 0.6 USDT on BNB Chain mainnet through Hinkal. About 1.0405 USDT went in with Hinkal's fee, plus gas. Nothing on-chain links the deposit to the two payments out.</p>
+      <div class="table-scroll">
+      <table class="speed">
+        <thead><tr><th>Step</th><th>Transaction</th><th>Time</th></tr></thead>
+        <tbody>
+          <tr><th>Test wallet puts the total into Hinkal's pool</th><td class="mono"><a href="https://bscscan.com/tx/0x443037bcad801f8ba1b7915e301cae3eaa836eb7dd7563d9994c53a3a052d4fd">0x4430…d4fd</a></td><td>44.9 s</td></tr>
+          <tr><th>Hinkal's relayer pays wallet 1</th><td class="mono"><a href="https://bscscan.com/tx/0xc5585cc6864655a2721e7e782924d76d08c9606302c524a6cb74be93db57db9c">0xc558…db9c</a></td><td>5.3 s after</td></tr>
+          <tr><th>Hinkal's relayer pays wallet 2</th><td class="mono"><a href="https://bscscan.com/tx/0xda1a6d2985d8611fb787200e2feb000aca4e24f8d864255f5d348a4a67f80ee6">0xda1a…0ee6</a></td><td>5.3 s after</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">Proofs were made on the test machine and Nym was off for this run. The test script sent it from the agent's test wallet, so the vault funding step isn't part of it.</p>
     </section>
 
     <section id="privacy">

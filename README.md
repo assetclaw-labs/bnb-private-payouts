@@ -10,6 +10,20 @@ module and agent tools that pay from the vault (week 2), the vault on BNB Chain'
 (week 3, in the vault repo), an on/off setting that sends the agent's own traffic through
 Nym's mixnet (week 4), payout timing and volume, and a demo page.
 
+## Proof on BNB Chain
+
+On December 17, 2026 the Hinkal BNB test paid two wallets 0.4 and 0.6 USDT on BNB Chain mainnet
+through Hinkal, with proofs made on the runner and Nym off. It cost about 1.0405 USDT with Hinkal's
+fee (a flat 0.0202 USDT per wallet), plus gas. The test script sent it from the agent's test
+wallet, so the vault funding step isn't part of this run.
+
+- Deposit into Hinkal's pool, from the test wallet: [0x4430…d4fd](https://bscscan.com/tx/0x443037bcad801f8ba1b7915e301cae3eaa836eb7dd7563d9994c53a3a052d4fd)
+- Hinkal's relayer pays wallet 1: [0xc558…db9c](https://bscscan.com/tx/0xc5585cc6864655a2721e7e782924d76d08c9606302c524a6cb74be93db57db9c)
+- Hinkal's relayer pays wallet 2: [0xda1a…0ee6](https://bscscan.com/tx/0xda1a6d2985d8611fb787200e2feb000aca4e24f8d864255f5d348a4a67f80ee6)
+
+Nothing on-chain links the deposit to the two payouts. Time per step: sign-in 2.0 s, balances
+and fee 4.0 s, deposit 44.9 s, then 5.3 s for the relayer to pay each wallet.
+
 ## How the money moves
 
 1. The owner's budget vault pays the agent's own wallet the batch total, inside the vault's daily cap.
@@ -84,7 +98,8 @@ npm run volume            # totals and a line per day
 npm run volume -- --json  # the same as JSON
 ```
 
-So far: no payouts yet. The first will be the mainnet run below.
+So far: no payouts from the agent yet. The mainnet test payout above was sent by the test script,
+which doesn't write the agent's payout file.
 
 ## What stays private and what doesn't
 
@@ -216,7 +231,8 @@ npm run nym-check
 
 ## Next
 
-- A real run on BNB Chain mainnet paying 3 to 5 wallets, with and without Nym.
+- The same mainnet payout with Nym on. The run on December 17 stopped at the Hinkal sign-in through
+  Nym and sent nothing; the sign-in now loads BNB Chain's data only and stops after 8 minutes.
 - A public Dune query of the agent's
   Hinkal deposits on BNB Chain once mainnet payouts exist (Dune has BNB mainnet, and Hinkal isn't
   on the test network).

@@ -80,9 +80,12 @@ With `NYM_FAST=on` (run 6, one run): tunnel 7.0 s, IP echo 5.0 s, latest block 1
 with cover traffic.
 
 To keep payouts fast with Nym on, the agent connects to Nym and signs in to Hinkal as soon as it
-starts, and `NYM_FAST=on` drops cover traffic for lower latency and less protection. A full payout
-through Nym on BNB Chain mainnet comes with the funded test run (the Hinkal BNB test workflow has a
-`nym` switch).
+starts, and `NYM_FAST=on` drops cover traffic for lower latency and less protection. The first mainnet
+payout (December 17, 2026, two wallets, Nym off; transactions in the README) took 2.0 s to sign in,
+44.9 s for the deposit and 5.3 s for the relayer to pay each wallet. The same payout with Nym on
+stopped at the sign-in: with proofs made locally, the SDK rebuilt pool data for about ten chains,
+which never finished through the mixnet. Nothing was sent. The sign-in now builds BNB Chain's data
+only and stops after 8 minutes with a plain message; a payout through Nym is the next run.
 
 ## 5. BNB Chain stack used
 

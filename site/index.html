@@ -88,6 +88,8 @@
           <tr><th>Your list of wallets</th><td>Only you and the agent. The chain holds a salted fingerprint of it.</td></tr>
           <tr><th>That your vault put a total into Hinkal, and when</th><td>Anyone: the deposit is public.</td></tr>
           <tr><th>The agent's IP address</th><td>Nym off: the RPC node and Hinkal. Nym on: neither, they see a Nym exit.</td></tr>
+          <tr><th>Matching the deposit to the payouts by time and amount</th><td>Possible when the payouts come seconds after the deposit and add up to it, as in our test. The agent can spread them over up to 24 hours so they don't line up.</td></tr>
+          <tr><th>Hinkal's relayer</th><td>It sends each payment out of the pool, so it sees the wallets and amounts it pays.</td></tr>
         </tbody>
       </table>
       </div>

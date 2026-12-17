@@ -125,6 +125,10 @@ which doesn't write the agent's payout file.
 ## What stays private and what doesn't
 
 - On-chain, nobody can link the paying wallet to the recipients.
+- Timing and amounts are the limit. When the payouts come seconds after the deposit and add up to
+  it, as in the December 17 tests, an observer can guess they belong together. The agent's payout
+  tool takes `spread_minutes` (up to 24 hours) so Hinkal's relayer pays the wallets at different
+  times.
 - Hinkal's relayer submits the withdraws, so it sees who gets paid. The schedule path (`send`
   mode) hands it the whole list at once; `shield-withdraw` sends one withdraw per recipient.
 - With `PROVE_LOCALLY=true` (the default) the zero-knowledge proofs are made on the machine running

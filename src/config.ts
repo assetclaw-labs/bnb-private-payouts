@@ -44,6 +44,6 @@ export const MAX_SPREAD_MINUTES = 24 * 60;
  */
 export const DEMO_VAULT_TESTNET = {
   chainId: 97,
-  address: "0x2499D3eb3dDC09eDD0D895CBcA26756EF6Fa7485",
+  address: "0xF593DA8DDC851C442E3b411F0128011be5865B11",
   rpc: "https://bsc-testnet-rpc.publicnode.com",
 } as const;

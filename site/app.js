@@ -12,7 +12,7 @@ const MAINNET_RPC = "https://bsc-rpc.publicnode.com";
 const TESTNET_RPC = "https://bsc-testnet-rpc.publicnode.com";
 const USDT = "0x55d398326f99059fF775485246999027B3197955";
 const HINKAL = "0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4";
-const DEMO_VAULT = "0x2499D3eb3dDC09eDD0D895CBcA26756EF6Fa7485";
+const DEMO_VAULT = "0xF593DA8DDC851C442E3b411F0128011be5865B11";
 const DECIMALS = 18;
 
 const fmtUsd = (units) =>

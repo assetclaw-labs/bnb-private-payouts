@@ -77,7 +77,10 @@ through Nym on BNB Chain mainnet comes with the funded test run (the Hinkal BNB 
 ## 5. BNB Chain stack used
 
 - BNB Smart Chain mainnet (chain 56) for payouts in BEP-20 USDT, through Hinkal's contract there.
-- BNB Smart Chain testnet (chain 97) for the demo vault the agent reads.
+- BNB Smart Chain testnet (chain 97) for the demo vault the agent reads. Since December 17, 2026 that is
+  `0xF593DA8DDC851C442E3b411F0128011be5865B11`, from the new agent-budget-vault factory
+  (`0x25BB3532FbA14B1733a21aD6e64F22fc3BB1B03F`). Runs 1 to 4 read the earlier demo vault from the
+  retired factory; the reads are the same calls.
 - Public BSC JSON-RPC nodes, reached only through Nym when it's on.
 - BscScan for the contracts and transactions.
 

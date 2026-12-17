@@ -232,6 +232,15 @@
     </div>
   </footer>
 
+  <script>
+    // With ?debug in the address, show script errors on the page (for checking on a phone).
+    if (location.search.includes("debug")) {
+      const say = (m) => { const p = document.createElement("pre"); p.className = "debug"; p.textContent = m; document.body.prepend(p); };
+      say("debug: inline script ran");
+      addEventListener("error", (e) => say("error: " + (e.message || (e.target && e.target.src) || e)), true);
+      addEventListener("unhandledrejection", (e) => say("rejection: " + (e.reason && e.reason.message || e.reason)));
+    }
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

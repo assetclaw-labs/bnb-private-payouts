@@ -93,7 +93,8 @@ h3 { font-size: 17px; line-height: 1.35; margin: 0 0 6px; font-weight: 650; lett
 .stats small { font-size: 15px; color: var(--muted); font-weight: 600; }
 
 /* Sections */
-main section { padding: 72px 20px 8px; }
+main section.wrap { padding: 72px 20px 8px; }
+.debug { position: relative; z-index: 20; margin: 0; padding: 6px 10px; background: #3a1016; color: #ffb4b9; font-size: 12px; white-space: pre-wrap; }
 .kicker { margin: 0 0 10px; color: var(--accent-glow); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .sub { color: var(--soft); font-size: 17px; max-width: 720px; margin: 0 0 28px; }
 .muted { color: var(--muted); font-size: 14px; }
@@ -186,7 +187,7 @@ footer { margin-top: 72px; border-top: 1px solid var(--line); padding: 32px 0 48
 }
 @media (max-width: 560px) {
   .hero { padding-top: 40px; }
-  main section { padding-top: 56px; }
+  main section.wrap { padding-top: 56px; }
   .stats { grid-template-columns: 1fr; }
   .stats > div { padding: 16px 18px; }
   .stats dd { font-size: 26px; }

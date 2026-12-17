@@ -18,7 +18,7 @@ on BNB Chain mainnet followed on December 17 (run 10 of the Hinkal BNB test, end
 | --- | --- | --- |
 | List each outbound flow as mixnet or clearnet, and explain every clearnet exception | Section 1 | 11 flows: 6 through the mixnet or with no network, 5 clearnet exceptions, each explained |
 | Compare the source IP an echo service sees with and without the mixnet | Section 2 | The runner's address direct, a Nym exit through Nym, in every run |
-| Show the check that detects or prevents an accidental bypass | Section 3 | Detection in check runs 1 to 6; a deliberate bypass stopped before it connected in runs 4 to 6 |
+| Show the check that detects or prevents an accidental bypass | Section 3 | Detection in check runs 1 to 6; a deliberate bypass stopped before it connected in runs 4 to 6; the guard now also refuses the DNS lookup |
 | Compare latency for at least three real flows with and without the mixnet | Section 4 | Four flows, plus a whole mainnet payout step by step (run 10) |
 | End-to-end on BNB Chain | Run 10 | USDT paid to two wallets on BNB Chain mainnet through Hinkal, with every RPC and Hinkal API call through Nym (the public pool snapshot and proof files came directly, before the tunnel, as section 1 explains) |
 | Use of the BNB stack | Section 5 | BSC mainnet and testnet, BEP-20 USDT, public BSC RPC nodes, BscScan |
@@ -66,10 +66,12 @@ In runs 1 to 6 the only direct connections while Nym was on were to Nym's direct
 (`validator.nymtech.net`, plus `gateway10.petroff-staking.space` in run 4,
 `nym-exit.ro-17.lunardao.net` in run 5 and `node-15.privacymeow.fyi` in run 6).
 
-**Prevention.** With `NYM=on` the agent installs a guard ([src/guard.ts](src/guard.ts)). It
-watches the same channel and destroys any connection to the RPC or to Hinkal right after the DNS
-lookup, before a packet is sent, so a call that misses the routing fails instead of leaking the
-address. A unit test shows the server never sees the connection. In runs 4, 5 and 6 of the
+**Prevention.** With `NYM=on` the agent installs a guard ([src/guard.ts](src/guard.ts)) with two
+layers. First, it refuses the DNS lookup for the RPC and Hinkal hosts, so a call that misses the
+routing fails before the machine's resolver is even asked. Second, it watches the same channel and
+destroys any connection to those hosts right after its lookup, before a packet is sent. Either way
+the call fails instead of leaking the address. Unit tests show the lookup is refused and the server
+never sees a connection. In runs 4, 5 and 6 of the
 check, a deliberate plain `fetch()` to `bsc-rpc.publicnode.com` that skips Nym was stopped by the
 guard before it connected, and the guard stopped no other call during the run. If the tunnel can't come up, the agent
 stops rather than fall back to direct connections.
@@ -77,10 +79,10 @@ stops rather than fall back to direct connections.
 The guard covers the agent's main thread. Hinkal's proof worker thread is kept off the network by
 the local proof-file cache.
 
-Limits, stated plainly: detection and the guard watch TCP connections. A call that misses the
-routing still asks the machine's own DNS resolver for the host's address before the guard stops it,
-so the resolver can learn that the agent tried to reach that host, though the RPC or Hinkal never
-sees the agent's address. Our code opens no UDP sockets.
+Limits, stated plainly: detection watches TCP connections, and the guard covers the RPC and Hinkal
+hosts. Our code opens no UDP sockets. The DNS-lookup layer was added on December 17 after runs 1 to
+6 and 10; those runs used the connection layer, which let a stray call's DNS lookup reach the
+machine's resolver before stopping it.
 
 ## 4. Latency, direct and through Nym
 

@@ -210,7 +210,7 @@ async function main() {
   log(`- Direct connections to the RPC, Hinkal or the IP service while Nym was on: ${leaks.length ? leaks.map((l) => l.host).join(", ") : "none"}.`);
   log(`- Direct connections to any other host that isn't Nym: ${unexplained.length ? unexplained.join(", ") : "none"}.`);
   log(`- Direct calls the guard stopped during the run: ${accidental.length ? accidental.map((b) => b.host).join(", ") : "none"}.`);
-  log(`- Bypass test: a plain fetch() to ${RPC_HOST} that skips Nym on purpose was ${bypassBlocked ? "stopped by the guard before it connected" : `NOT stopped (${show(bypass)})`}.`);
+  log(`- Bypass test: a plain fetch() to ${RPC_HOST} that skips Nym on purpose was ${bypassBlocked ? "stopped by the guard before its DNS lookup" : `NOT stopped (${show(bypass)})`}.`);
   log("- The proof-file row is for information only: the agent downloads those files directly, once, at setup.");
 
   const ok = allWorked && differentIp && leaks.length === 0 && unexplained.length === 0 && accidental.length === 0 && bypassBlocked;

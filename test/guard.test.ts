@@ -27,6 +27,22 @@ test("the guard stops a direct connection to a watched host before it is made", 
   assert.equal(guard.blocked.length, 2);
 });
 
+test("the guard refuses the DNS lookup for a watched host, so the resolver never hears it", async () => {
+  const dns = await import("node:dns");
+  const guard = guardDirect((host) => host === "blocked.invalid");
+  try {
+    const viaCallback = await new Promise<string>((res) => dns.lookup("blocked.invalid", (e) => res(e ? `${(e as NodeJS.ErrnoException).code}` : "resolved")));
+    assert.equal(viaCallback, "ENYMGUARD");
+    await assert.rejects(dns.promises.lookup("blocked.invalid"), /Blocked a direct connection to blocked.invalid/);
+    assert.equal(guard.blocked.length, 2);
+  } finally {
+    guard.stop();
+  }
+  // Once stopped, lookups behave as before.
+  const after = await new Promise<string>((res) => dns.lookup("blocked.invalid", (e) => res(e ? `${(e as NodeJS.ErrnoException).code}` : "resolved")));
+  assert.notEqual(after, "ENYMGUARD");
+});
+
 test("watched hosts are the agent's RPCs and Hinkal", () => {
   const watched = agentHosts(["https://bsc-rpc.publicnode.com", "", "https://Example.org/rpc"]);
   assert.ok(watched("bsc-rpc.publicnode.com"));

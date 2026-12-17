@@ -24,6 +24,27 @@ wallet, so the vault funding step isn't part of this run.
 Nothing on-chain links the deposit to the two payouts. Time per step: sign-in 2.0 s, balances
 and fee 4.0 s, deposit 44.9 s, then 5.3 s for the relayer to pay each wallet.
 
+The same evening a second run paid the same two wallets 0.2 USDT each with Nym on: every RPC call
+and every call to Hinkal's servers went through Nym's mixnet, and proofs were again made on the
+runner. It cost about 0.4411 USDT with Hinkal's fee (0.0205 USDT per wallet), plus gas.
+
+- Deposit into Hinkal's pool, from the test wallet: [0xfb63…60e2](https://bscscan.com/tx/0xfb63edb15fa46d0f8ef7f424f8472dcd1dc75f144ee82bcba36c4a7d8bb560e2)
+- Hinkal's relayer pays wallet 1: [0x1ba9…d712](https://bscscan.com/tx/0x1ba9b58eef4bdc7f15145388c42e69c9e0b2eb66bf3111166fcb0ac97265d712)
+- Hinkal's relayer pays wallet 2: [0x990d…53a8](https://bscscan.com/tx/0x990d7b396977adcd6f1506e756651cd055d1fce73b5761e9eccea46ae21353a8)
+
+| Step | Nym off | Nym on |
+|---|---|---|
+| Connect to Nym | none | 8.0 s |
+| Sign in to Hinkal | 2.0 s | 20.7 s |
+| Read balances and Hinkal's fee | 4.0 s | 6.4 s |
+| Deposit (proofs made on the runner) | 44.9 s | 47.8 s |
+| Relayer pays each wallet, after the deposit | 5.3 s | 8.3 s |
+| Total | about 56 s | about 91 s |
+
+Most of the extra time is the first calls through a new tunnel (5.9 s and 8.7 s); later calls took
+about a second each. The agent server connects to Nym and signs in when it starts, so a payout
+it makes later skips the first two rows.
+
 ## How the money moves
 
 1. The owner's budget vault pays the agent's own wallet the batch total, inside the vault's daily cap.
@@ -149,12 +170,15 @@ in 15 minutes through Nym, and in a later run no bytes arrived in two minutes. D
 its files, not when or what the agent pays.
 
 ```
-NYM=off npm run fetch-circuits            # two small circuits
+NYM=off npm run fetch-circuits            # every circuit a payout can use
 NYM=off npm run fetch-circuits -- all     # every EVM circuit
 ```
 
-A circuit that isn't on disk is still fetched through Nym when a proof needs it, slowly. The files
-hold no user or payment data and don't go in any database.
+A payout uses more circuits than the deposit's: each payment also proves the note it spends with a
+commitment calculator. With `NYM=on` and local proving, the agent checks every circuit a payout can
+use when it starts and downloads any missing one directly then, before the tunnel
+(`HINKAL_PROOFS_DIRECT=off` turns this off, and a missing file is then fetched through Nym, very
+slowly). The files hold no user or payment data and don't go in any database.
 
 ### Speed
 
@@ -163,8 +187,8 @@ turns it on. To keep payouts fast with it on:
 
 - Warm start: the agent server connects to Nym and signs in to Hinkal as soon as it starts, so
   the first payout doesn't wait for either. It also checks that the proof files are on disk and
-  says which are missing. `HINKAL_PREFETCH` picks which circuits to check (default
-  `1x2x1,2x2x1`; `all`, or `none`).
+  says which are missing. `HINKAL_PREFETCH` picks which circuits to check (default: every circuit a
+  payout can use; `all`, or `none`).
 - `NYM_FAST=on` drops Nym's cover traffic: lower latency, less protection against traffic analysis.
 - Every payout records how long each step took (`timings` in the payout record: checks, vault
   funding, Hinkal deposit, total). The Hinkal BNB test prints a timing table for every run, including
@@ -231,8 +255,6 @@ npm run nym-check
 
 ## Next
 
-- The same mainnet payout with Nym on. The run on December 17 stopped at the Hinkal sign-in through
-  Nym and sent nothing; the sign-in now loads BNB Chain's data only and stops after 8 minutes.
 - A public Dune query of the agent's
   Hinkal deposits on BNB Chain once mainnet payouts exist (Dune has BNB mainnet, and Hinkal isn't
   on the test network).

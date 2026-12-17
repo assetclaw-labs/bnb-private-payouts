@@ -49,6 +49,32 @@
       </table>
       </div>
       <p class="note">Proofs were made on the test machine and Nym was off for this run. The test script sent it from the agent's test wallet, so the vault funding step isn't part of it.</p>
+      <h3>The same payout with Nym on</h3>
+      <p>A second run paid the same two wallets 0.2 USDT each with Nym on, so the BNB Chain RPC and Hinkal's servers saw a Nym exit instead of the test machine's address. About 0.4411 USDT went in with Hinkal's fee, plus gas.</p>
+      <div class="table-scroll">
+      <table class="speed">
+        <thead><tr><th>Step</th><th>Transaction</th><th>Time</th></tr></thead>
+        <tbody>
+          <tr><th>Test wallet puts the total into Hinkal's pool</th><td class="mono"><a href="https://bscscan.com/tx/0xfb63edb15fa46d0f8ef7f424f8472dcd1dc75f144ee82bcba36c4a7d8bb560e2">0xfb63…60e2</a></td><td>47.8 s</td></tr>
+          <tr><th>Hinkal's relayer pays wallet 1</th><td class="mono"><a href="https://bscscan.com/tx/0x1ba9b58eef4bdc7f15145388c42e69c9e0b2eb66bf3111166fcb0ac97265d712">0x1ba9…d712</a></td><td>8.3 s after</td></tr>
+          <tr><th>Hinkal's relayer pays wallet 2</th><td class="mono"><a href="https://bscscan.com/tx/0x990d7b396977adcd6f1506e756651cd055d1fce73b5761e9eccea46ae21353a8">0x990d…53a8</a></td><td>8.3 s after</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="table-scroll">
+      <table class="speed">
+        <thead><tr><th>Whole run</th><th>Nym off</th><th>Nym on</th></tr></thead>
+        <tbody>
+          <tr><th>Connect to Nym</th><td>none</td><td>8.0 s</td></tr>
+          <tr><th>Sign in to Hinkal</th><td>2.0 s</td><td>20.7 s</td></tr>
+          <tr><th>Read balances and fee</th><td>4.0 s</td><td>6.4 s</td></tr>
+          <tr><th>Deposit</th><td>44.9 s</td><td>47.8 s</td></tr>
+          <tr><th>Relayer pays each wallet</th><td>5.3 s</td><td>8.3 s</td></tr>
+          <tr><th>Total</th><td>about 56 s</td><td>about 91 s</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">Most of the extra time is the first calls through a new Nym tunnel. The agent connects and signs in when it starts, so a later payout skips those steps.</p>
     </section>
 
     <section id="privacy">

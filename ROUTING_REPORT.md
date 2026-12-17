@@ -111,3 +111,19 @@ Or Actions > Nym routing check > Run workflow, which keeps `nym-check.json` as a
 
 Runs 7 and 9 signed in through Nym in about 15 s, then sat in the deposit step for over 8 minutes. The per-call log of run 9 shows every Hinkal and RPC call through Nym answering in about 1 s; after the last root-hash read, the only traffic was Hinkal's background event poll every 5 s. The stall was a proof-file download: each payment also proves the note it spends with the `commitmentCalculator1x2` circuit, which the setup step never downloaded (it fetched only 1x2x1 and 2x2x1). With Nym on, the cache fetched it through the mixnet, which doesn't finish large files (run 7 ended with the tunnel's "error reading a body from connection"). Nym off downloads it directly in seconds, which is why run 5 paid in 45 s. The fix downloads every proof file a payout can use ahead, directly, as for the pool snapshot, and logs any proof-file download when it starts.
 
+### December 17: first payout with Nym on (run 10)
+
+With every proof file on disk, the same payout ran through Nym: 0.2 USDT each to the two wallets of run 5, proofs on the runner, every RPC call and every Hinkal API call through the mixnet (41 calls, logged by method or path). Deposit [0xfb63…60e2](https://bscscan.com/tx/0xfb63edb15fa46d0f8ef7f424f8472dcd1dc75f144ee82bcba36c4a7d8bb560e2), payouts [0x1ba9…d712](https://bscscan.com/tx/0x1ba9b58eef4bdc7f15145388c42e69c9e0b2eb66bf3111166fcb0ac97265d712) and [0x990d…53a8](https://bscscan.com/tx/0x990d7b396977adcd6f1506e756651cd055d1fce73b5761e9eccea46ae21353a8).
+
+| Step | Nym off (run 5) | Nym on (run 10) |
+|---|---|---|
+| Connect to Nym | none | 8.0 s |
+| Pool snapshot, fetched directly before Nym | none | 0.5 s |
+| Sign in to Hinkal | 2.0 s | 20.7 s |
+| Read balances and Hinkal's fee | 4.0 s | 6.4 s |
+| Deposit (2 proofs made on the runner, then the deposit transaction) | 44.9 s | 47.8 s |
+| Relayer pays each wallet, after the deposit | 5.3 s | 8.3 s |
+| Total | about 56 s | about 91 s |
+
+The first two calls through the new tunnel took 5.9 s and 8.7 s; most later calls took 0.5 to 2.5 s. Proving makes no network calls, so the deposit step barely changes. The agent server connects to Nym and signs in at start, so a later payout pays only the read, deposit and relayer rows.
+

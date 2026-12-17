@@ -11,7 +11,7 @@
 <body>
   <header class="hero">
     <div class="wrap">
-      <p class="eyebrow">AssetClaw · BNB Chain Privacy Hackathon · Hinkal track</p>
+      <p class="eyebrow">AssetClaw · BNB Chain Privacy Hackathon · Hinkal and Nym tracks</p>
       <h1>Your AI agent pays your team on BNB Chain, and nobody can see who got paid.</h1>
       <p class="lead">The agent pays from a vault you control, within caps you set. The money goes out through Hinkal's shielded pool, so on-chain nobody can link your vault to the wallets it pays. You can also send the agent's own traffic through Nym, so the RPC node and Hinkal don't see its address either.</p>
       <ul class="badges">
@@ -20,7 +20,7 @@
         <li>Recipient list kept off-chain</li>
         <li>Optional Nym routing</li>
       </ul>
-      <p class="links"><a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a> <a class="button ghost" href="#try">Try it in your browser</a></p>
+      <p class="links"><a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a> <a class="button" href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Nym routing report</a> <a class="button ghost" href="#try">Try it in your browser</a></p>
     </div>
   </header>
 
@@ -105,14 +105,15 @@
 
     <section id="speed">
       <h2>Speed</h2>
-      <p>Nym hides the agent's address but adds a few seconds to each call, so it's a setting you turn on, not the default. Measured from a GitHub runner on December 16, 2026, with Nym's cover traffic on.</p>
+      <p>Nym hides the agent's address but adds a few seconds to each call, so it's a setting you turn on, not the default. Measured from a GitHub runner on December 16 and 17, 2026, with Nym's cover traffic on.</p>
       <div class="table-scroll">
       <table class="speed">
         <thead><tr><th>Call</th><th>Direct</th><th>Through Nym</th></tr></thead>
         <tbody>
           <tr><th>Connect to Nym (once, when the agent starts)</th><td>none</td><td>5.5 to 8.4 s</td></tr>
-          <tr><th>BNB Chain latest block</th><td>0.1 to 0.2 s</td><td>4.7 to 7.7 s</td></tr>
-          <tr><th>Sign in to Hinkal and read its fee</th><td>1.5 to 1.7 s</td><td>6.3 to 10.4 s</td></tr>
+          <tr><th>BNB Chain latest block</th><td>0.1 to 0.2 s</td><td>4.6 to 7.7 s</td></tr>
+          <tr><th>Sign in to Hinkal and read its fee</th><td>1.5 to 1.8 s</td><td>5.8 to 10.4 s</td></tr>
+          <tr><th>Agent reads its vault</th><td>0.1 s</td><td>10.2 s</td></tr>
         </tbody>
       </table>
       </div>

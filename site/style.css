@@ -32,6 +32,7 @@ h3 { font-size: 17px; margin: 0 0 6px; }
 .badges li { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
 .button { display: inline-block; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
 main section { padding: 40px 0; border-bottom: 1px solid var(--line); }
 .flow { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .flow li { display: flex; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }

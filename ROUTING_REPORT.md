@@ -6,9 +6,9 @@ mixnet, so the BNB Chain RPC node and Hinkal's servers never see the agent's add
 by default because it adds a few seconds per call (section 4).
 
 Evidence comes from the **Nym routing check** workflow (Actions > Nym routing check). It needs no
-secrets and sends no money. Runs 1 to 3 were on December 16, 2026 on a GitHub runner, with Nym's
-cover traffic on. Run 4 adds the agent's vault read and the bypass-prevention test; its results go
-here once it has run.
+secrets and sends no money. Runs 1 to 3 were on December 16, 2026 and run 4 on December 17, all on a
+GitHub runner with Nym's cover traffic on. Run 4 added the agent's vault read and the
+bypass-prevention test, and passed: every call went through Nym.
 
 ## 1. Every outbound flow, mixnet or clearnet
 
@@ -21,7 +21,7 @@ here once it has run.
 | AI client to agent | Every request | No network | MCP over stdio on the same machine. |
 | Nym directory (`validator.nymtech.net`) | Tunnel start | Clearnet | Needed to find the mixnet before it can be used. It shows only that this machine uses Nym. |
 | Nym entry gateway | While the tunnel is up | Clearnet | The mixnet's first hop. It sees this machine's address, but not where the traffic goes or what it says. |
-| Hinkal proof files, first download | Once, at setup | Clearnet | 40.7 MB per circuit. Through Nym one didn't finish in 15 minutes (run 2), and no bytes arrived in 2 minutes (run 3), against about 3 s direct. The files are public and the same for every user, so the download shows only that some address installed them, not when or what the agent pays. |
+| Hinkal proof files, first download | Once, at setup | Clearnet | 40.7 MB per circuit. Through Nym one didn't finish in 15 minutes (run 2), and no bytes arrived in 2 minutes (runs 3 and 4), against about 3 s direct. The files are public and the same for every user, so the download shows only that some address installed them, not when or what the agent pays. |
 | npm packages | Once, at install | Clearnet | Installing the software, not the agent at run time. |
 
 Out of scope: the demo page is a static site that reads public chain data in the visitor's
@@ -36,6 +36,7 @@ once through Nym, in the same process.
 | Run | Direct | Through Nym |
 | --- | --- | --- |
 | 1 | 40.80.212.252 (the GitHub runner) | 138.226.252.54 (a Nym exit) |
+| 4 | 172.170.189.164 (the GitHub runner) | 128.127.180.169 (a Nym exit) |
 
 Runs 2 and 3 also saw a Nym exit, not the runner.
 
@@ -44,13 +45,15 @@ Runs 2 and 3 also saw a Nym exit, not the runner.
 **Detection.** The check logs every TCP connection the process opens (Node's
 `net.client.socket` diagnostics channel). While Nym is on, it fails if any connection goes straight
 to an RPC, to Hinkal or to the IP echo service, or to any host that isn't part of Nym itself.
-In runs 1 to 3 the only direct connections while Nym was on were to Nym's directory and gateway.
+In runs 1 to 4 the only direct connections while Nym was on were to Nym's directory and gateway
+(in run 4, `validator.nymtech.net` and `gateway10.petroff-staking.space`).
 
 **Prevention.** With `NYM=on` the agent installs a guard ([src/guard.ts](src/guard.ts)). It
 watches the same channel and destroys any connection to the RPC or to Hinkal right after the DNS
 lookup, before a packet is sent, so a call that misses the routing fails instead of leaking the
-address. A unit test shows the server never sees the connection, and run 4 of the check makes a
-deliberate direct call to the RPC that the guard must stop. If the tunnel can't come up, the agent
+address. A unit test shows the server never sees the connection. In run 4 of the check, a
+deliberate plain `fetch()` to `bsc-rpc.publicnode.com` that skips Nym was stopped by the guard
+before it connected, and the guard stopped no other call during the run. If the tunnel can't come up, the agent
 stops rather than fall back to direct connections.
 
 The guard covers the agent's main thread. Hinkal's proof worker thread is kept off the network by
@@ -61,10 +64,10 @@ the local proof-file cache.
 | Flow | Direct | Through Nym |
 | --- | --- | --- |
 | Bring up the Nym tunnel (once, when the agent starts) | none | 5.5 to 8.4 s |
-| IP echo | 0.1 s | 5.8 s (run 3) |
-| BNB Chain latest block | 0.1 to 0.2 s | 4.7 to 7.7 s |
-| Hinkal sign-in and fee read | 1.5 to 1.7 s | 6.3 to 10.4 s |
-| Agent reads its vault (BNB Chain testnet) | run 4 | run 4 |
+| IP echo | 0.1 s | 4.1 to 5.8 s (runs 3 and 4) |
+| BNB Chain latest block | 0.1 to 0.2 s | 4.6 to 7.7 s |
+| Hinkal sign-in and fee read | 1.5 to 1.8 s | 5.8 to 10.4 s |
+| Agent reads its vault (BNB Chain testnet, two calls) | 0.1 s | 10.2 s (run 4) |
 
 To keep payouts fast with Nym on, the agent connects to Nym and signs in to Hinkal as soon as it
 starts, and `NYM_FAST=on` drops cover traffic for lower latency and less protection. A full payout

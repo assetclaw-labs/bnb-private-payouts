@@ -193,3 +193,4 @@ footer { margin-top: 72px; border-top: 1px solid var(--line); padding: 32px 0 48
   .flow li, .run, .panel, .card, .tool { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .pulse { animation: none; } .button { transition: none; } }
+.out .links { margin: 0 0 10px; }

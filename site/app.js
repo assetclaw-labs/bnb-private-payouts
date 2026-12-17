@@ -77,12 +77,27 @@ function listTool() {
       const entries = lib.parseLines($("wallets").value);
       const { recipients, root } = lib.makeList(entries, () => crypto.getRandomValues(new Uint8Array(32)));
       if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(new Blob([JSON.stringify({ recipients }, null, 2) + "\n"], { type: "application/json" }));
+      url = URL.createObjectURL(new Blob([JSON.stringify({ fingerprint: root, recipients }, null, 2) + "\n"], { type: "application/json" }));
       out.innerHTML =
         `<p>${recipients.length} wallet${recipients.length === 1 ? "" : "s"}. The fingerprint to set on your vault. Paste it in when you create the vault and it applies at once; changing it later is an owner action that waits 48 hours:</p>` +
-        `<p class="mono">${esc(root)}</p>` +
-        `<p><a class="button" download="recipients.json" href="${url}">Download recipients.json</a></p>` +
+        `<p class="mono" id="list-root">${esc(root)}</p>` +
+        `<p class="links"><button type="button" class="button ghost" id="copy-root">Copy fingerprint</button> <a class="button" download="recipients.json" href="${url}">Download recipients.json</a></p>` +
+        `<p class="muted">The fingerprint and the file go together: each tap of Make the list gives new ones, so use the fingerprint and the file from the same tap. The file also holds the fingerprint.</p>` +
         `<p class="muted">Keep this file private and give it to your agent as RECIPIENT_LIST. It holds the salts; anyone with it can check which wallets are on your list.</p>`;
+      $("copy-root").addEventListener("click", async (e) => {
+        const b = e.currentTarget;
+        try {
+          await navigator.clipboard.writeText(root);
+          b.textContent = "Copied";
+        } catch {
+          const r = document.createRange();
+          r.selectNodeContents($("list-root"));
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+          b.textContent = "Selected: copy it now";
+        }
+      });
     } catch (e) {
       out.innerHTML = `<p class="err">${esc(e.message)}</p>`;
     }

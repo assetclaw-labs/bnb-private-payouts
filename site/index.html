@@ -84,10 +84,21 @@
 
     <section id="proof" class="wrap">
       <p class="kicker">02 · Proof on mainnet</p>
-      <h2>Two real payouts on BNB Chain</h2>
-      <p class="sub">On December 17, 2026 our test paid the same two wallets twice on BNB Chain mainnet through Hinkal, once with Nym off and once with Nym on. Nothing on-chain links either deposit to its payments out.</p>
+      <h2>Real payouts on BNB Chain</h2>
+      <p class="sub">On December 17, 2026 the agent paid two wallets on BNB Chain mainnet the whole way: from its vault, through Hinkal's pool, with Nym on. Two earlier test payouts show Nym off and Nym on side by side. Nothing on-chain links any deposit to its payments out.</p>
 
       <div class="runs">
+        <article class="run full">
+          <header><h3>The whole flow, from the vault</h3><span class="chip on">Nym on</span></header>
+          <p class="muted">0.2 USDT to each of 2 wallets on the owner's private list. The vault's caps held: 1 USDT per payment, 2 USDT a day. About 0.442 USDT went in with Hinkal's fee, plus gas.</p>
+          <ul class="txs">
+            <li><span>Vault pays the agent, within its caps</span><a class="mono" href="https://bscscan.com/tx/0x17906e226ac2aafd772aea5e42531da516ee99d6bdd4c9813cd927da34426ab5">0x1790…6ab5</a><span class="t">4.6 s</span></li>
+            <li><span>Agent puts the total into Hinkal's pool</span><a class="mono" href="https://bscscan.com/tx/0xcc08034be761daa64b964aea545687b32ce526b15dbd23338e2033dcee02854b">0xcc08…854b</a><span class="t">67.7 s</span></li>
+            <li><span>Hinkal's relayer pays wallet 1</span><a class="mono" href="https://bscscan.com/tx/0xa7022f548a6d8f55e2b957c2f42b258ee58f87a53336b8359af9a89260fe0ec1">0xa702…0ec1</a><span class="t">6.8 s after</span></li>
+            <li><span>Hinkal's relayer pays wallet 2</span><a class="mono" href="https://bscscan.com/tx/0x984f7279845f82c3563569560aeb9103c2fda045e07254bc2d3b90eb4dc8d095">0x984f…d095</a><span class="t">12.7 s after</span></li>
+          </ul>
+          <p class="note">The agent wallet doesn't appear in either payment, and the vault holds only the list's fingerprint. <a href="https://bscscan.com/address/0xBfc6215bC8d4e8063C4B8BEDa25D17ff5eb4AeD3">The vault on BscScan</a></p>
+        </article>
         <article class="run">
           <header><h3>First payout</h3><span class="chip">Nym off</span></header>
           <p class="muted">0.4 and 0.6 USDT. About 1.0405 USDT went in with Hinkal's fee, plus gas.</p>
@@ -123,7 +134,7 @@
           </tbody>
         </table>
         </div>
-        <p class="note">Proofs were made on the test machine. The test script paid from the agent's test wallet, so the vault funding step isn't part of these runs. Most of the extra time with Nym is the first calls through a new tunnel. The agent connects and signs in when it starts, so a later payout skips those steps.</p>
+        <p class="note">These two test payouts were paid from the agent's own wallet, so the vault step isn't in this table; the whole flow above has it. Most of the extra time with Nym is the first calls through a new tunnel. The agent connects and signs in when it starts, so a later payout skips those steps.</p>
       </div>
     </section>
 
@@ -160,7 +171,7 @@
         <div class="card">
           <h3>Demo vault</h3>
           <p class="big" id="live-vault">…</p>
-          <p class="muted" id="live-root">BNB Chain testnet · <a href="https://testnet.bscscan.com/address/0xF593DA8DDC851C442E3b411F0128011be5865B11">vault on BscScan</a></p>
+          <p class="muted" id="live-root">BNB Chain mainnet · <a href="https://bscscan.com/address/0xBfc6215bC8d4e8063C4B8BEDa25D17ff5eb4AeD3">vault on BscScan</a></p>
         </div>
       </div>
     </section>

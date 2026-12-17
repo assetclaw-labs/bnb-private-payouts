@@ -9,10 +9,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const MAINNET_RPC = "https://bsc-rpc.publicnode.com";
-const TESTNET_RPC = "https://bsc-testnet-rpc.publicnode.com";
 const USDT = "0x55d398326f99059fF775485246999027B3197955";
 const HINKAL = "0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4";
-const DEMO_VAULT = "0xF593DA8DDC851C442E3b411F0128011be5865B11";
+const DEMO_VAULT = "0xBfc6215bC8d4e8063C4B8BEDa25D17ff5eb4AeD3";
 const DECIMALS = 18;
 
 const fmtUsd = (units) =>
@@ -20,12 +19,11 @@ const fmtUsd = (units) =>
 
 async function live() {
   const main = new ethers.JsonRpcProvider(MAINNET_RPC, 56, { staticNetwork: true });
-  const test = new ethers.JsonRpcProvider(TESTNET_RPC, 97, { staticNetwork: true });
   const usdt = new ethers.Contract(USDT, ["function balanceOf(address) view returns (uint256)"], main);
   const vault = new ethers.Contract(
     DEMO_VAULT,
     ["function paused() view returns (bool)", "function privateRecipientsRoot() view returns (bytes32)"],
-    test,
+    main,
   );
   const show = (id, p, ok) =>
     p.then(ok, () => {
@@ -34,7 +32,7 @@ async function live() {
     });
   show("live-block", main.getBlockNumber(), (n) => ($("live-block").textContent = n.toLocaleString("en-US")));
   show("live-pool", usdt.balanceOf(HINKAL), (b) => ($("live-pool").textContent = `${fmtUsd(b)} USDT`));
-  show("live-vault", Promise.all([test.getCode(DEMO_VAULT), vault.paused(), vault.privateRecipientsRoot()]), ([code, paused, root]) => {
+  show("live-vault", Promise.all([main.getCode(DEMO_VAULT), vault.paused(), vault.privateRecipientsRoot()]), ([code, paused, root]) => {
     if (code === "0x") {
       $("live-vault").textContent = "not found";
       return;
@@ -104,6 +102,8 @@ function listTool() {
   });
 }
 
+const short = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 4 });
+
 async function volume() {
   const box = $("volume-out");
   try {
@@ -120,7 +120,7 @@ async function volume() {
         .map(
           (x) =>
             `<div class="card"><h3>${esc(x.token.toLowerCase() === USDT.toLowerCase() ? "USDT" : x.token)} on BNB Chain</h3>` +
-            `<p class="big">${esc(x.paid)}</p><p class="muted">paid in ${esc(x.payouts)} payouts to ${esc(x.walletsPaid)} wallets, ${esc(x.fees)} in fees</p></div>`,
+            `<p class="big">${esc(short(x.paid))}</p><p class="muted">paid in ${esc(x.payouts)} ${x.payouts === 1 ? "payout" : "payouts"} to ${esc(x.walletsPaid)} wallets, ${esc(short(x.fees))} in fees</p></div>`,
         )
         .join("") +
       "</div>";

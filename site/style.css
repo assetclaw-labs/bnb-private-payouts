@@ -107,6 +107,8 @@ main section.wrap { padding: 72px 20px 8px; }
 
 /* Proof */
 .runs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.run.full { grid-column: 1 / -1; }
+.run .note { margin: 12px 0 0; }
 .run { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 22px; }
 .run > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .run > header h3 { margin: 0; }

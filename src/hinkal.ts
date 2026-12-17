@@ -97,12 +97,19 @@ export async function readiness(s: Session): Promise<Readiness> {
   const chainSupported = s.hinkal.getSupportedChains().includes(BSC_CHAIN_ID);
   const receiveAddressSupported = s.hinkal.isReceiveVaultSupported(BSC_CHAIN_ID);
   try {
-    const f = await s.hinkal.getFeeStructure(BSC_CHAIN_ID, USDT_BSC.address, [USDT_BSC.address], ExternalActionId.Transact);
+    const f = await s.hinkal.getFeeStructure(BSC_CHAIN_ID, USDT_BSC.address, [USDT_BSC.address], ExternalActionId.Transact, [], DEPOSIT_AND_PAY_RATE);
     return { chainSupported, receiveAddressSupported, fee: { flatFee: f.flatFee, variableRate: f.variableRate, feeToken: f.feeToken } };
   } catch (e) {
     return { chainSupported, receiveAddressSupported, fee: null, feeError: (e as Error).message };
   }
 }
+
+/**
+ * depositAndWithdraw in @hinkal/common 0.4.1 fetches its own fee with a 0.25% variable rate
+ * (getFeeStructure(..., [], 25n) in hinkalDepositAndWithdraw). Quote with the same rate, or the
+ * vault pays the agent slightly less than the deposit needs ("transfer amount exceeds balance").
+ */
+export const DEPOSIT_AND_PAY_RATE = 25n;
 
 export interface SendResult {
   path: "depositAndWithdraw" | "shield-withdraw";
@@ -151,7 +158,7 @@ export function hinkalPort(s: Session) {
   return {
     agentAddress: s.wallet.address,
     async fee() {
-      const f = await s.hinkal.getFeeStructure(BSC_CHAIN_ID, USDT_BSC.address, [USDT_BSC.address], ExternalActionId.Transact);
+      const f = await s.hinkal.getFeeStructure(BSC_CHAIN_ID, USDT_BSC.address, [USDT_BSC.address], ExternalActionId.Transact, [], DEPOSIT_AND_PAY_RATE);
       return { flatFee: f.flatFee, variableRate: f.variableRate };
     },
     async agentTokenBalance() {

@@ -8,8 +8,8 @@ export type Mode = "check" | "send" | "shield-withdraw";
 export interface PayoutPlan {
   mode: Mode;
   recipients: `0x${string}`[];
-  /** Amount each recipient receives, in the token's smallest unit. */
-  amountEach: bigint;
+  /** What each recipient receives, in the token's smallest unit, in recipient order. */
+  amounts: bigint[];
   /** What the recipients receive in total, before Hinkal's fees. */
   total: bigint;
   decimals: number;
@@ -78,20 +78,34 @@ export interface PlanInput {
 export function makePlan(input: PlanInput): PayoutPlan {
   const mode = parseMode(input.mode);
   if (mode === "check") {
-    return { mode, recipients: [], amountEach: 0n, total: 0n, decimals: input.decimals };
+    return { mode, recipients: [], amounts: [], total: 0n, decimals: input.decimals };
   }
   const recipients = parseRecipients(input.recipients, input.self);
   if (recipients.length === 0) throw new PlanError("Give at least one recipient address.");
   if (recipients.length > MAX_RECIPIENTS) throw new PlanError(`At most ${MAX_RECIPIENTS} recipients per test run.`);
-  const amountEach = parseAmount(input.amountEach ?? "", input.decimals);
-  const total = amountEach * BigInt(recipients.length);
+  const amounts = parseAmounts(input.amountEach, recipients.length, input.decimals);
+  const total = amounts.reduce((s, a) => s + a, 0n);
   const ceiling = BigInt(MAX_TEST_TOTAL_USDT) * 10n ** BigInt(input.decimals);
   if (total > ceiling) {
     throw new PlanError(
       `That is ${formatAmount(total, input.decimals)} in total, over this test's ceiling of ${MAX_TEST_TOTAL_USDT}.`,
     );
   }
-  return { mode, recipients, amountEach, total, decimals: input.decimals };
+  return { mode, recipients, amounts, total, decimals: input.decimals };
+}
+
+/**
+ * One amount for every recipient ("1"), or one amount per recipient in the same order
+ * ("0.4, 0.6"), so a test can pay different amounts the way the agent does.
+ */
+export function parseAmounts(raw: string | undefined, count: number, decimals: number): bigint[] {
+  const parts = (raw ?? "").split(/[\s,]+/).filter(Boolean);
+  if (parts.length === 0) throw new PlanError("Give an amount, for example 1.");
+  if (parts.length === 1) return Array.from({ length: count }, () => parseAmount(parts[0], decimals));
+  if (parts.length !== count) {
+    throw new PlanError(`There are ${count} recipients but ${parts.length} amounts. Give one amount, or one per recipient.`);
+  }
+  return parts.map((p) => parseAmount(p, decimals));
 }
 
 const BPS = 10_000n;
@@ -112,7 +126,7 @@ export function grossFor(amount: bigint, fee: { flatFee: bigint; variableRate: b
   return amount + variable + fee.flatFee;
 }
 
-/** What the wallet needs so each recipient of the plan gets exactly amountEach. */
+/** What the wallet needs so each recipient of the plan gets exactly its amount. */
 export function grossNeeded(plan: PayoutPlan, fee: { flatFee: bigint; variableRate: bigint }): bigint {
-  return grossFor(plan.amountEach, fee) * BigInt(plan.recipients.length);
+  return plan.amounts.reduce((s, a) => s + grossFor(a, fee), 0n);
 }

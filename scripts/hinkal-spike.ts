@@ -121,7 +121,12 @@ async function main() {
   if (!ready.fee) throw new Error("Couldn't read Hinkal's fee, so nothing was sent.");
   const gross = grossNeeded(plan, ready.fee);
   log("");
-  log(`Paying ${plan.recipients.length} wallet(s) ${fmt(plan.amountEach)} USDT each; about ${fmt(gross)} USDT with fees.`);
+  const same = plan.amounts.every((a) => a === plan.amounts[0]);
+  log(
+    same
+      ? `Paying ${plan.recipients.length} wallet(s) ${fmt(plan.amounts[0])} USDT each; about ${fmt(gross)} USDT with fees.`
+      : `Paying ${plan.recipients.length} wallets ${plan.amounts.map(fmt).join(", ")} USDT, in recipient order; about ${fmt(gross)} USDT with fees.`,
+  );
   if (pub.bnb < MIN_BNB_FOR_GAS) throw new Error(`The wallet needs at least ${ethers.formatEther(MIN_BNB_FOR_GAS)} BNB for gas. Nothing was sent.`);
   // Small margin for a fee that moves between quote and send.
   if (pub.usdt < gross + gross / 50n) throw new Error(`The wallet needs about ${fmt(gross + gross / 50n)} USDT. Nothing was sent.`);

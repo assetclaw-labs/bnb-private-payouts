@@ -43,6 +43,18 @@ test("send plan totals and the test ceiling", () => {
   assert.throws(() => makePlan({ mode: "send", recipients: six, amountEach: "1", decimals: 18 }), /At most 5/);
 });
 
+test("one amount per recipient, or one for all", () => {
+  const p = makePlan({ mode: "send", recipients: `${A},${B}`, amountEach: "0.4, 0.6", decimals: 18, self: SELF });
+  assert.deepEqual(p.amounts, [400_000_000_000_000_000n, 600_000_000_000_000_000n]);
+  assert.equal(p.total, 1_000_000_000_000_000_000n);
+  const same = makePlan({ mode: "send", recipients: `${A},${B}`, amountEach: "0.5", decimals: 18 });
+  assert.deepEqual(same.amounts, [500_000_000_000_000_000n, 500_000_000_000_000_000n]);
+  assert.throws(() => makePlan({ mode: "send", recipients: `${A},${B}`, amountEach: "1,2,3", decimals: 18 }), /2 recipients but 3 amounts/);
+  assert.throws(() => makePlan({ mode: "send", recipients: `${A},${B}`, amountEach: "6,5", decimals: 18 }), /ceiling/);
+  const fee = { flatFee: 20_000_000_000_000_000n, variableRate: 0n };
+  assert.equal(grossNeeded(p, fee), 1_040_000_000_000_000_000n);
+});
+
 test("gross-up matches the SDK's rounding", () => {
   const p = makePlan({ mode: "send", recipients: `${A} ${B}`, amountEach: "2.5", decimals: 18 });
   // 25 bps grossed up: ceil(2.5e18 * 25 / 9975) per recipient, plus the flat fee.

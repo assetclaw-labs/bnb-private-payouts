@@ -18,7 +18,7 @@ on:
         required: false
         default: ""
       amount_each:
-        description: "USDT per recipient, e.g. 1 (total capped at 10)"
+        description: "USDT per recipient: one amount for all (1), or one per recipient in order (0.4,0.6). Total capped at 10"
         required: false
         default: "1"
       prove_locally:

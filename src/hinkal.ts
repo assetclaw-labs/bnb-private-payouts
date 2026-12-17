@@ -101,8 +101,7 @@ export interface SendResult {
  * relayer is given the payout list to run the schedule.
  */
 export async function sendViaSchedule(s: Session, plan: PayoutPlan): Promise<SendResult> {
-  const amounts = plan.recipients.map(() => plan.amountEach);
-  const r = await s.hinkal.depositAndWithdraw(BSC_CHAIN_ID, USDT_BSC.address, amounts, plan.recipients);
+  const r = await s.hinkal.depositAndWithdraw(BSC_CHAIN_ID, USDT_BSC.address, plan.amounts, plan.recipients);
   return { path: "depositAndWithdraw", depositTxHash: r.depositTxHash, scheduleId: r.scheduleId, withdrawTxHashes: [] };
 }
 
@@ -120,8 +119,8 @@ export async function sendViaShield(
   const depositTxHash = typeof dep === "string" ? dep : "hash" in dep && typeof dep.hash === "string" ? dep.hash : "";
   if (typeof dep !== "string" && "wait" in dep && typeof dep.wait === "function") await dep.wait();
   const withdrawTxHashes: string[] = [];
-  for (const to of plan.recipients) {
-    const w = await s.hinkal.withdraw(BSC_CHAIN_ID, [USDT_BSC.address], [-plan.amountEach], to, false, USDT_BSC.address);
+  for (const [i, to] of plan.recipients.entries()) {
+    const w = await s.hinkal.withdraw(BSC_CHAIN_ID, [USDT_BSC.address], [-plan.amounts[i]], to, false, USDT_BSC.address);
     withdrawTxHashes.push(typeof w === "string" ? w : w.hash);
   }
   return { path: "shield-withdraw", depositTxHash, withdrawTxHashes };

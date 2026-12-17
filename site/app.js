@@ -96,7 +96,7 @@ async function volume() {
     const v = await r.json();
     const t = (v.totals || []).filter((x) => x.chainId === 56);
     if (t.length === 0) {
-      box.innerHTML = '<p class="big">No payouts yet</p><p class="muted">The first will be the real run on BNB Chain mainnet.</p>';
+      box.innerHTML = '<p class="big">No agent payouts yet</p><p class="muted">The test payout above was sent by the test script, which doesn't count toward the agent's volume.</p>';
       return;
     }
     box.innerHTML =

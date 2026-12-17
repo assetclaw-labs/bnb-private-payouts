@@ -9,7 +9,19 @@ Evidence comes from the **Nym routing check** workflow (Actions > Nym routing ch
 secrets and sends no money. Runs 1 to 3 were on December 16, 2026 and runs 4 to 6 on December 17,
 all on a GitHub runner. Run 4 added the agent's vault read and the bypass-prevention test. Runs 5
 and 6 read the new demo vault (section 5); run 6 used `NYM_FAST=on` (no cover traffic), the others
-had cover traffic on. Runs 4 to 6 passed: every call went through Nym.
+had cover traffic on. Runs 4 to 6 passed: every call went through Nym. A real payout through Nym
+on BNB Chain mainnet followed on December 17 (run 10 of the Hinkal BNB test, end of this report).
+
+## How this report covers the Nym track's rules
+
+| Track rule | Where | Result |
+| --- | --- | --- |
+| List each outbound flow as mixnet or clearnet, and explain every clearnet exception | Section 1 | 11 flows: 6 through the mixnet or with no network, 5 clearnet exceptions, each explained |
+| Compare the source IP an echo service sees with and without the mixnet | Section 2 | The runner's address direct, a Nym exit through Nym, in every run |
+| Show the check that detects or prevents an accidental bypass | Section 3 | Detection in check runs 1 to 6; a deliberate bypass stopped before it connected in runs 4 to 6 |
+| Compare latency for at least three real flows with and without the mixnet | Section 4 | Four flows, plus a whole mainnet payout step by step (run 10) |
+| End-to-end on BNB Chain | Run 10 | USDT paid to two wallets on BNB Chain mainnet through Hinkal, with every RPC and Hinkal API call through Nym (the public pool snapshot and proof files came directly, before the tunnel, as section 1 explains) |
+| Use of the BNB stack | Section 5 | BSC mainnet and testnet, BEP-20 USDT, public BSC RPC nodes, BscScan |
 
 ## 1. Every outbound flow, mixnet or clearnet
 
@@ -17,11 +29,12 @@ had cover traffic on. Runs 4 to 6 passed: every call went through Nym.
 | --- | --- | --- | --- |
 | BNB Chain JSON-RPC: balances, gas, the agent's transactions | Every payout | Mixnet | ethers' transport is replaced with Nym's `mixGetUrl` for the whole process, covering our calls and the Hinkal SDK's (one shared copy of ethers). |
 | Vault reads and the vault's payment to the agent | Every payout | Mixnet | The same RPC path. |
-| Hinkal API: sign-in, fee, pool data, relayer, the payout schedule | Every payout | Mixnet | The SDK's shared HTTP client and its axios defaults are replaced with Nym's `mixFetch`. |
+| Hinkal API: sign-in, fee, pool data, relayer, the payout schedule, and the SDK's background event poll (every 5 s) | Every payout | Mixnet | The SDK's shared HTTP client and its axios defaults are replaced with Nym's `mixFetch`. Run 10 logged 41 RPC and Hinkal calls, all through Nym. |
+| DNS for every host above | Every call through Nym | Mixnet | Names are resolved inside the Nym tunnel (its own DNS-over-HTTPS), not by the machine's resolver. The check saw no direct connection to any DNS-over-HTTPS server. |
 | Hinkal proof files while proving | Every payout | No network | Read from the local cache. With local proving, every file a payout can use (main circuits 1x2x1, 1x2x2, 1x6x1, 1x6x2, 2x2x1, Min0 and commitment calculators 1x2 and 1x6) is checked on disk when the agent starts, and any missing one is fetched directly then, before the tunnel. `HINKAL_PROOFS_DIRECT=off` turns this off, and a missing file is then fetched through Nym. |
 | Hinkal's pool snapshot for BNB Chain (public: every deposit and spent note, a few MB) | When the agent starts, with local proving | Clearnet, once | Through Nym the download stalls and the sign-in never finishes. The request carries no wallet, key or payout data, only that this machine uses Hinkal on BNB Chain, the same as the proof-file download. Newer pool events still come from the RPC through Nym. `HINKAL_SNAPSHOT_DIRECT=off` turns this off. |
 | AI client to agent | Every request | No network | MCP over stdio on the same machine. |
-| Nym directory (`validator.nymtech.net`) | Tunnel start | Clearnet | Needed to find the mixnet before it can be used. It shows only that this machine uses Nym. |
+| Nym directory (`validator.nymtech.net`) and the DNS lookups for it and the gateway | Tunnel start | Clearnet | Needed to find the mixnet before it can be used. These lookups go to the machine's own resolver and show only that this machine uses Nym. |
 | Nym entry gateway | While the tunnel is up | Clearnet | The mixnet's first hop. It sees this machine's address, but not where the traffic goes or what it says. |
 | Hinkal proof files, first download | Once, at setup, or at start if one is missing | Clearnet | 40.7 MB per circuit. Through Nym one didn't finish in 15 minutes (run 2), and no bytes arrived in 2 minutes (runs 3 to 6), against about 3 s direct. The files are public and the same for every user, so the download shows only that some address installed them, not when or what the agent pays. |
 | npm packages | Once, at install | Clearnet | Installing the software, not the agent at run time. |
@@ -64,6 +77,11 @@ stops rather than fall back to direct connections.
 The guard covers the agent's main thread. Hinkal's proof worker thread is kept off the network by
 the local proof-file cache.
 
+Limits, stated plainly: detection and the guard watch TCP connections. A call that misses the
+routing still asks the machine's own DNS resolver for the host's address before the guard stops it,
+so the resolver can learn that the agent tried to reach that host, though the RPC or Hinkal never
+sees the agent's address. Our code opens no UDP sockets.
+
 ## 4. Latency, direct and through Nym
 
 With cover traffic on (runs 1 to 5):
@@ -82,11 +100,9 @@ with cover traffic.
 
 To keep payouts fast with Nym on, the agent connects to Nym and signs in to Hinkal as soon as it
 starts, and `NYM_FAST=on` drops cover traffic for lower latency and less protection. The first mainnet
-payout (December 17, 2026, two wallets, Nym off; transactions in the README) took 2.0 s to sign in,
-44.9 s for the deposit and 5.3 s for the relayer to pay each wallet. The same payout with Nym on
-stopped at the sign-in: with proofs made locally, the SDK rebuilt pool data for about ten chains,
-which never finished through the mixnet. Nothing was sent. The sign-in now builds BNB Chain's data
-only and stops after 8 minutes with a plain message; a payout through Nym is the next run.
+payout (December 17, 2026, two wallets, Nym off) took about 56 s in all. The same payout with Nym on
+(run 10) took about 91 s; the step-by-step comparison is at the end of this report. Most of the extra
+time is the first calls through a new tunnel, which the agent makes when it starts.
 
 ## 5. BNB Chain stack used
 

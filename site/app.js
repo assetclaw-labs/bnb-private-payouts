@@ -58,7 +58,7 @@ function costTool() {
       if (bps >= 10000n) throw new Error("The percent fee must be under 100.");
       const flatFee = orZero($("fee-flat").value, DECIMALS);
       const c = lib.cost(amounts, { flatFee, variableRate: bps }, DECIMALS);
-      out.innerHTML = `<dl><dt>Wallets</dt><dd>${c.wallets}</dd><dt>They get</dt><dd>${esc(c.total)} USDT</dd><dt>Hinkal's fee</dt><dd>${esc(c.fees)} USDT</dd><dt>Taken from the vault</dt><dd>${esc(c.gross)} USDT</dd></dl>`;
+      out.innerHTML = `<dl><dt>Wallets</dt><dd>${c.wallets}</dd><dt>They get</dt><dd>${esc(short(c.total))} USDT</dd><dt>Hinkal's fee</dt><dd>${esc(short(c.fees))} USDT</dd><dt>Taken from the vault</dt><dd>${esc(short(c.gross))} USDT</dd></dl>`;
     } catch (e) {
       out.innerHTML = `<p class="err">${esc(e.message)}</p>`;
     }

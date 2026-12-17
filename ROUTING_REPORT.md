@@ -151,3 +151,15 @@ With every proof file on disk, the same payout ran through Nym: 0.2 USDT each to
 
 The first two calls through the new tunnel took 5.9 s and 8.7 s; most later calls took 0.5 to 2.5 s. Proving makes no network calls, so the deposit step barely changes. The agent server connects to Nym and signs in at start, so a later payout pays only the read, deposit and relayer rows.
 
+### December 17: the whole flow from the vault, Nym on (agent payout run 5)
+
+The agent's own payout path ran end to end on mainnet with Nym on: it read its vault, the vault paid it within its caps ([0x1790…6ab5](https://bscscan.com/tx/0x17906e226ac2aafd772aea5e42531da516ee99d6bdd4c9813cd927da34426ab5)), it put the total into Hinkal's pool ([0xcc08…854b](https://bscscan.com/tx/0xcc08034be761daa64b964aea545687b32ce526b15dbd23338e2033dcee02854b)), and Hinkal's relayer paid the two wallets ([0xa702…0ec1](https://bscscan.com/tx/0xa7022f548a6d8f55e2b957c2f42b258ee58f87a53336b8359af9a89260fe0ec1), [0x984f…d095](https://bscscan.com/tx/0x984f7279845f82c3563569560aeb9103c2fda045e07254bc2d3b90eb4dc8d095)). Every RPC call and every Hinkal API call went through the mixnet and is in the run's call log. The first attempt of this run stopped in its first seconds because the Nym gateway it picked closed the connection; nothing had been sent, and the re-run picked another gateway.
+
+| Step | Time |
+|---|---|
+| Connect to Nym and sign in to Hinkal | 25.4 s |
+| Check the list, the vault's caps and Hinkal's fee | 1.8 s |
+| Vault pays the agent | 4.6 s |
+| Agent puts the total into Hinkal | 67.7 s |
+| Relayer pays wallet 1, after the deposit | 6.8 s |
+| Relayer pays wallet 2, after the deposit | 12.7 s |

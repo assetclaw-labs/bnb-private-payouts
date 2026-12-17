@@ -12,6 +12,26 @@ Nym's mixnet (week 4), payout timing and volume, and a demo page.
 
 ## Proof on BNB Chain
 
+On December 17, 2026 the agent made a whole payout on BNB Chain mainnet, with Nym on: its budget
+vault paid it within the vault's caps (1 USDT per payment, 2 USDT a day), it put the total into
+Hinkal's pool, and Hinkal's relayer paid 0.2 USDT to each of two wallets on the owner's private
+list. It cost about 0.442 USDT with Hinkal's fee, plus gas. The vault holds only the list's
+fingerprint; neither payment shows the agent or the vault.
+
+- Vault: [0xBfc6…AeD3](https://bscscan.com/address/0xBfc6215bC8d4e8063C4B8BEDa25D17ff5eb4AeD3)
+- Vault pays the agent: [0x1790…6ab5](https://bscscan.com/tx/0x17906e226ac2aafd772aea5e42531da516ee99d6bdd4c9813cd927da34426ab5)
+- Agent puts the total into Hinkal's pool: [0xcc08…854b](https://bscscan.com/tx/0xcc08034be761daa64b964aea545687b32ce526b15dbd23338e2033dcee02854b)
+- Hinkal's relayer pays wallet 1: [0xa702…0ec1](https://bscscan.com/tx/0xa7022f548a6d8f55e2b957c2f42b258ee58f87a53336b8359af9a89260fe0ec1)
+- Hinkal's relayer pays wallet 2: [0x984f…d095](https://bscscan.com/tx/0x984f7279845f82c3563569560aeb9103c2fda045e07254bc2d3b90eb4dc8d095)
+
+Time per step: Nym and Hinkal sign-in 25.4 s, checks 1.8 s, vault pays the agent 4.6 s, deposit
+67.7 s, then 6.8 s and 12.7 s for the relayer to pay each wallet. (An earlier try that evening
+stopped before the deposit about 0.001 USDT short, because the quote left out the 0.25% rate
+Hinkal's `depositAndWithdraw` adds; the vault's payment from that try stayed in the agent wallet
+and was used first here, so the vault topped it up by 0.001 USDT.)
+
+### Earlier test payouts
+
 On December 17, 2026 the Hinkal BNB test paid two wallets 0.4 and 0.6 USDT on BNB Chain mainnet
 through Hinkal, with proofs made on the runner and Nym off. It cost about 1.0405 USDT with Hinkal's
 fee (a flat 0.0202 USDT per wallet), plus gas. The test script sent it from the agent's test
@@ -60,7 +80,7 @@ wrong is one day of the vault's cap.
 
 `site/` is the entry's app website, published to GitHub Pages by the Demo page workflow. It
 explains how a payout works and what stays private, reads live data from BNB Chain in the browser
-(the latest block, the USDT held by Hinkal's contract, and the demo vault on the test network), and
+(the latest block, the USDT held by Hinkal's contract, and the demo vault on mainnet), and
 has two tools that run only in the browser: a payout cost calculator using Hinkal's fee, and a
 maker for the owner's private recipient list that gives the same fingerprint (`rootOf`) the agent
 checks. It also shows the payout volume from `site/volume.json`; to update it, run
@@ -119,8 +139,8 @@ npm run volume            # totals and a line per day
 npm run volume -- --json  # the same as JSON
 ```
 
-So far: no payouts from the agent yet. The mainnet test payout above was sent by the test script,
-which doesn't write the agent's payout file.
+So far: the agent's whole-flow payout above (1 payout, 2 wallets, 0.4 USDT). The earlier test
+payouts were sent by the test script, which doesn't write the agent's payout file.
 
 ## What stays private and what doesn't
 

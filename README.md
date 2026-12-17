@@ -94,8 +94,8 @@ So far: no payouts yet. The first will be the mainnet run below.
 - With `PROVE_LOCALLY=true` (the default) the zero-knowledge proofs are made on the machine running
   the script, not on Hinkal's server.
 - Hinkal screens deposit addresses (Merkle Science). There is no KYC.
-- Hinkal's fee for a USDT payout on BNB Chain, read by the check run on December 16, 2026: a flat
-  0.0196 USDT per payout and 0% on top, plus gas. The SDK reads the current fee before each payout.
+- Hinkal's fee for a USDT payout on BNB Chain, read by the check runs on December 17, 2026: a flat
+  0.0200 USDT per wallet and 0% on top, plus gas. The SDK reads the current fee before each payout.
 - Hinkal's own BNB contract is `0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4`, read from the SDK.
 
 Custody: this uses Hinkal's SDK, so the key stays with whoever runs the script. Hinkal's MCP server

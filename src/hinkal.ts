@@ -45,10 +45,26 @@ export async function connect(opts: ConnectOptions): Promise<Session> {
   const wallet = new ethers.Wallet(opts.privateKey, provider);
   // The SDK's types point at ethers' CommonJS build and ours at its ESM build; at run time
   // both are ethers 6.17.0, so the cast is only for the type checker.
+  // With local proving, the SDK's sign-in rebuilds Hinkal's Merkle trees (the public list of
+  // deposits a proof refers to) for every EVM chain it supports, about ten of them. Direct
+  // that's quick; through Nym it's hundreds of slow requests and the sign-in never finishes.
+  // So sign in with tree updates off, then turn them back on and build BNB Chain's tree only.
   const hinkal = await prepareEthersHinkal(wallet as unknown as Parameters<typeof prepareEthersHinkal>[0], {
     disableCaching: true,
     generateProofRemotely: opts.proveRemotely,
+    disableMerkleTreeUpdates: !opts.proveRemotely,
   });
+  if (!opts.proveRemotely) {
+    // The wrapper the SDK returns keeps the core object private and doesn't pass this switch
+    // through, so reach it at run time (checked, with the old behaviour as a fallback).
+    const core = (hinkal as unknown as { hinkalCommon?: { updateMerkleTreeUpdates?: (on: boolean) => void } }).hinkalCommon;
+    if (typeof core?.updateMerkleTreeUpdates === "function") {
+      core.updateMerkleTreeUpdates(false);
+      await hinkal.resetMerkle([BSC_CHAIN_ID]);
+    } else {
+      await hinkal.resetMerkle();
+    }
+  }
   return { hinkal, wallet, provider };
 }
 

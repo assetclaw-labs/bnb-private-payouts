@@ -43,6 +43,14 @@ async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
     timings.push([name, Date.now() - t0]);
   }
 }
+/** Stops waiting after `minutes` with a plain message, instead of hanging until the job's own limit. */
+function withLimit<T>(work: Promise<T>, minutes: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), minutes * 60_000);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
 function logTimings() {
   if (!timings.length) return;
   log("");
@@ -92,8 +100,14 @@ async function main() {
   const fastNym = (process.env.NYM_FAST ?? "").toLowerCase();
   log(`- Network: ${tunnel ? `through Nym's mixnet${["on", "true", "1", "yes"].includes(fastNym) ? ", fast mode" : ""}` : "direct"}`);
 
+  const signInLimitMin = Number(process.env.SIGN_IN_LIMIT_MIN || 8);
   const s = await step("Sign in to Hinkal", () =>
-    connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely }),
+    withLimit(
+      connect({ rpcUrl: process.env.BSC_RPC_URL || DEFAULT_BSC_RPC, privateKey: key, proveRemotely }),
+      signInLimitMin,
+      `Signing in to Hinkal took over ${signInLimitMin} minutes${tunnel ? " through Nym" : ""}, so the run stopped. ` +
+        `Nothing was sent.${tunnel ? " Run it again with Nym off to make the payout." : ""}`,
+    ),
   );
   const [pub, priv, ready] = await step("Read balances and Hinkal's fee", () =>
     Promise.all([publicBalances(s), privateUsdtBalance(s), readiness(s)]),

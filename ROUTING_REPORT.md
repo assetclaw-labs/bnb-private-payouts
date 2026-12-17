@@ -19,6 +19,7 @@ had cover traffic on. Runs 4 to 6 passed: every call went through Nym.
 | Vault reads and the vault's payment to the agent | Every payout | Mixnet | The same RPC path. |
 | Hinkal API: sign-in, fee, pool data, relayer, the payout schedule | Every payout | Mixnet | The SDK's shared HTTP client and its axios defaults are replaced with Nym's `mixFetch`. |
 | Hinkal proof files while proving | Every payout | No network | Read from the local cache. A missing file is fetched through Nym. |
+| Hinkal's pool snapshot for BNB Chain (public: every deposit and spent note, a few MB) | When the agent starts, with local proving | Clearnet, once | Through Nym the download stalls and the sign-in never finishes. The request carries no wallet, key or payout data, only that this machine uses Hinkal on BNB Chain, the same as the proof-file download. Newer pool events still come from the RPC through Nym. `HINKAL_SNAPSHOT_DIRECT=off` turns this off. |
 | AI client to agent | Every request | No network | MCP over stdio on the same machine. |
 | Nym directory (`validator.nymtech.net`) | Tunnel start | Clearnet | Needed to find the mixnet before it can be used. It shows only that this machine uses Nym. |
 | Nym entry gateway | While the tunnel is up | Clearnet | The mixnet's first hop. It sees this machine's address, but not where the traffic goes or what it says. |

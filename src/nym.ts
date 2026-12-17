@@ -23,6 +23,7 @@ import type * as EthersNs from "ethers";
 import { CircuitCache, DEFAULT_CIRCUITS_DIR, useCircuitCache } from "./circuits.ts";
 import { DEFAULT_BSC_RPC } from "./config.ts";
 import { agentHosts, guardDirect, type Guard } from "./guard.ts";
+import { preloadSnapshot, type SnapshotPreload } from "./snapshots.ts";
 
 const require = createRequire(import.meta.url);
 const { FetchRequest } = require("ethers") as typeof EthersNs;
@@ -131,6 +132,8 @@ export interface NymTunnel {
   circuits?: CircuitCache;
   /** Refuses direct connections to the RPC and Hinkal. Set once traffic is routed. */
   guard?: Guard;
+  /** Hinkal's public pool snapshot, fetched directly before the tunnel when proofs are made locally. */
+  snapshot?: SnapshotPreload;
   stop(): Promise<void>;
 }
 
@@ -169,7 +172,11 @@ export async function startNym(s: NymSettings): Promise<NymTunnel> {
 export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<NymTunnel | null> {
   const s = nymSettingsFromEnv(env);
   if (!s.enabled) return null;
+  // Proving locally needs Hinkal's pool snapshot, which stalls through Nym (see snapshots.ts).
+  const provingLocally = (env.PROVE_LOCALLY ?? "true").toLowerCase() !== "false";
+  const snapshot = provingLocally && (env.HINKAL_SNAPSHOT_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadSnapshot() : undefined;
   const tunnel = await startNym(s);
+  tunnel.snapshot = snapshot;
   tunnel.circuits = routeTraffic(tunnel.fetch, tunnel.getUrl, s.circuitsDir);
   const guard = guardDirect(agentHosts([env.BSC_RPC_URL ?? "", DEFAULT_BSC_RPC]));
   tunnel.guard = guard;

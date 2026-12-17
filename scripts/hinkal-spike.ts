@@ -99,6 +99,10 @@ async function main() {
   if (!tunnel) timings.pop();
   const fastNym = (process.env.NYM_FAST ?? "").toLowerCase();
   log(`- Network: ${tunnel ? `through Nym's mixnet${["on", "true", "1", "yes"].includes(fastNym) ? ", fast mode" : ""}` : "direct"}`);
+  if (tunnel?.snapshot) {
+    const { bytes, ms } = tunnel.snapshot;
+    log(`- Hinkal's public pool snapshot for BNB Chain: ${(bytes / 1e6).toFixed(1)} MB, fetched directly before Nym in ${(ms / 1000).toFixed(1)} s`);
+  }
 
   const signInLimitMin = Number(process.env.SIGN_IN_LIMIT_MIN || 8);
   const s = await step("Sign in to Hinkal", () =>

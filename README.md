@@ -124,6 +124,15 @@ hours like the vault's other list changes. Keep `recipients.json` and `payouts.j
 together they show who was paid. Each payout record keeps `keccak256(orderId, recipientsRoot)`,
 so the owner can check later, with the salts, that every payout went to listed wallets.
 
+### Retries can't pay twice
+
+A payout is saved as "sending" before the agent deposits into Hinkal. If the deposit call fails
+without a clear answer, the record stays as "unknown", because Hinkal may still have taken the
+money, and the same order is never paid again. Without an `order_id`, the same payout asked for
+again on the same UTC day gets the same id, so a retry is caught too. To pay an unknown order
+after checking BscScan that nothing went out, use a new `order_id`. Volume counts only payouts
+Hinkal confirmed.
+
 Leaf: `keccak256(abi.encode(address, bytes32 salt))`. Leaves are sorted, each parent hashes its
 two children smaller first, and an odd node moves up unchanged.
 

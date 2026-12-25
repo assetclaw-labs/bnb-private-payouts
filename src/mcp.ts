@@ -125,6 +125,7 @@ export function createServer(getDeps: () => Promise<PayoutDeps>): McpServer {
         const deps = await getDeps();
         const r = await deps.store.get(id);
         if (!r) return `No payout found for ${id}.`;
+        if (!r.scheduleId) return json({ ...r, note: "Hinkal never confirmed this payout's deposit, so it may or may not have gone out. Check the agent wallet on BscScan." });
         const status = await deps.hinkal.status(r.scheduleId);
         return json({ ...r, hinkal: status });
       }),

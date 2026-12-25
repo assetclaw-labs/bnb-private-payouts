@@ -54,6 +54,8 @@ export function volumeTotals(
     map.set(key, a);
   };
   for (const r of records) {
+    // Only payouts Hinkal confirmed count; older records have no state and were confirmed.
+    if (r.state && r.state !== "sent") continue;
     const chainId = r.chainId ?? BSC_CHAIN_ID;
     const id = `${chainId}:${r.orderId}`;
     if (seen.has(id)) continue; // the same payout recorded twice counts once

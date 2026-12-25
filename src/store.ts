@@ -1,4 +1,4 @@
-// Keeps finished payouts in one JSON file on the agent's machine, for payout_status and for
+// Keeps payouts (finished, and ones still sending or with an unknown result) in one JSON file on the agent's machine, for payout_status and for
 // the owner's later check against the vault's recipient root. The file lists who was paid,
 // so keep it with the recipient list, not in a public place.
 
@@ -17,7 +17,7 @@ export function fileStore(path: string): PayoutStore {
   }
   return {
     async save(record) {
-      const all = await load();
+      const all = (await load()).filter((r) => r.orderId !== record.orderId);
       all.push(record);
       const tmp = `${path}.tmp`;
       await writeFile(tmp, `${JSON.stringify({ payouts: all }, null, 2)}\n`, { mode: 0o600 });
@@ -34,7 +34,9 @@ export function memoryStore(): PayoutStore {
   const all: PayoutRecord[] = [];
   return {
     async save(record) {
-      all.push(record);
+      const i = all.findIndex((r) => r.orderId === record.orderId);
+      if (i >= 0) all[i] = record;
+      else all.push(record);
     },
     async get(id) {
       return all.find((r) => r.orderId === id || r.scheduleId === id);

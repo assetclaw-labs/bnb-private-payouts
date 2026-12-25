@@ -40,6 +40,12 @@ export interface HinkalPort {
 
 export interface PayoutRecord {
   orderId: string;
+  /** "sending" while Hinkal's deposit is under way, "unknown" if it failed without a clear answer
+   *  (it may still have gone through), "sent" once Hinkal confirmed it. Older records have none
+   *  and count as sent. */
+  state?: "sending" | "unknown" | "sent";
+  /** Why the result is unknown, when it is. */
+  error?: string;
   /** Chain where the recipients are paid (56, BNB Smart Chain). Volume counts a payout only here. */
   chainId?: number;
   /** keccak256(orderId, recipientsRoot), the same ref the vault's other payouts use. */
@@ -52,15 +58,19 @@ export interface PayoutRecord {
   gross: string;
   fundedFromVault: string;
   fundingTxHash?: string;
-  depositTxHash: string;
-  scheduleId: string;
+  depositTxHash?: string;
+  scheduleId?: string;
   completeBy?: string;
   /** Milliseconds each step took: checks, vault funding, Hinkal deposit, and the whole call. */
   timings?: { checksMs: number; vaultFundingMs: number; hinkalDepositMs: number; totalMs: number };
 }
 
-/** Where finished payouts are kept for payout_status and the owner's later check. */
+/** A payout Hinkal confirmed, as payPrivately returns it. */
+export type SentPayout = PayoutRecord & { state: "sent"; depositTxHash: string; scheduleId: string };
+
+/** Where payouts are kept for payout_status and the owner's later check. */
 export interface PayoutStore {
+  /** Adds the record, or replaces the one with the same orderId. */
   save(record: PayoutRecord): Promise<void>;
   get(orderIdOrScheduleId: string): Promise<PayoutRecord | undefined>;
   all(): Promise<PayoutRecord[]>;
@@ -185,7 +195,14 @@ export async function quotePayout(deps: PayoutDeps, req: PayoutRequest): Promise
   }
   if (gas < MIN_GAS_WEI) problems.push("The agent wallet needs at least 0.0005 BNB for gas.");
 
-  const orderId = req.orderId?.trim() || `payout-${now()}`;
+  // Without an order id, the same payout asked for again on the same UTC day gets the same id,
+  // so an agent retrying after an error can't pay twice.
+  const day = new Date(now() * 1000).toISOString().slice(0, 10);
+  const orderId =
+    req.orderId?.trim() ||
+    `payout-${day}-${ethers
+      .keccak256(ethers.toUtf8Bytes(JSON.stringify([listRoot.toLowerCase(), payments.map((p) => [p.to.toLowerCase(), p.amount.toString()])])))
+      .slice(2, 14)}`;
   return {
     orderId,
     ref: payoutRef(orderId, listRoot),
@@ -203,26 +220,27 @@ export async function quotePayout(deps: PayoutDeps, req: PayoutRequest): Promise
 }
 
 /** Checks everything, funds the agent from the vault if needed, then pays through Hinkal. */
-export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promise<PayoutRecord> {
+export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promise<SentPayout> {
   const t0 = Date.now();
   const q = await quotePayout(deps, req);
   if (q.problems.length) throw new PayoutError(q.problems);
-  if (await deps.store.get(q.orderId)) throw new PayoutError([`Order ${q.orderId} was already paid.`]);
+  const earlier = await deps.store.get(q.orderId);
+  if (earlier) {
+    if (earlier.state === "sending" || earlier.state === "unknown")
+      throw new PayoutError([
+        `Order ${q.orderId} was started before and its result is unknown, so it may already have been paid. Check the agent wallet's deposits into Hinkal on BscScan before paying it again, and if nothing went out, pay it under a new order id.`,
+      ]);
+    throw new PayoutError([`Order ${q.orderId} was already paid.`]);
+  }
 
   const { token } = deps;
   let fundingTxHash: string | undefined;
   const t1 = Date.now();
   if (q.pullFromVault > 0n) fundingTxHash = await deps.vault.pay(token.address, deps.hinkal.agentAddress, q.pullFromVault);
 
-  const t2 = Date.now();
-  const sent = await deps.hinkal.depositAndPay(
-    q.payments.map((p) => p.amount),
-    q.payments.map((p) => p.to),
-    q.completeBy,
-  );
-  const t3 = Date.now();
-  const record: PayoutRecord = {
+  const base: PayoutRecord = {
     orderId: q.orderId,
+    state: "sending",
     chainId: BSC_CHAIN_ID,
     ref: q.ref,
     recipientsRoot: q.recipientsRoot,
@@ -233,9 +251,33 @@ export async function payPrivately(deps: PayoutDeps, req: PayoutRequest): Promis
     gross: formatAmount(q.gross, token.decimals),
     fundedFromVault: formatAmount(q.pullFromVault, token.decimals),
     ...(fundingTxHash ? { fundingTxHash } : {}),
+    ...(q.completeBy ? { completeBy: new Date(q.completeBy * 1000).toISOString() } : {}),
+  };
+  // Saved before the deposit: if Hinkal takes it but its answer is lost, a retry of the same
+  // order is refused instead of paying twice.
+  await deps.store.save(base);
+
+  const t2 = Date.now();
+  let sent: { depositTxHash: string; scheduleId: string };
+  try {
+    sent = await deps.hinkal.depositAndPay(
+      q.payments.map((p) => p.amount),
+      q.payments.map((p) => p.to),
+      q.completeBy,
+    );
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await deps.store.save({ ...base, state: "unknown", error: error.slice(0, 300) });
+    throw new PayoutError([
+      `Hinkal's deposit for order ${q.orderId} failed without a clear answer (${error.slice(0, 200)}), so it may still have gone through. It is saved as unknown and won't be paid again under this order id. Check BscScan before paying it under a new one.`,
+    ]);
+  }
+  const t3 = Date.now();
+  const record: SentPayout = {
+    ...base,
+    state: "sent",
     depositTxHash: sent.depositTxHash,
     scheduleId: sent.scheduleId,
-    ...(q.completeBy ? { completeBy: new Date(q.completeBy * 1000).toISOString() } : {}),
     timings: { checksMs: t1 - t0, vaultFundingMs: t2 - t1, hinkalDepositMs: t3 - t2, totalMs: t3 - t0 },
   };
   await deps.store.save(record);

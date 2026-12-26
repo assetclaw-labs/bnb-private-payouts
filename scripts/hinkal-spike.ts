@@ -100,8 +100,12 @@ async function main() {
   const fastNym = (process.env.NYM_FAST ?? "").toLowerCase();
   log(`- Network: ${tunnel ? `through Nym's mixnet${["on", "true", "1", "yes"].includes(fastNym) ? ", fast mode" : ""}` : "direct"}`);
   if (tunnel?.snapshot) {
-    const { bytes, ms } = tunnel.snapshot;
-    log(`- Hinkal's public pool snapshot for BNB Chain: ${(bytes / 1e6).toFixed(1)} MB, fetched directly before Nym in ${(ms / 1000).toFixed(1)} s`);
+    const { bytes, ms, source, ageHours } = tunnel.snapshot;
+    log(
+      source === "disk"
+        ? `- Hinkal's public pool snapshot for BNB Chain: ${(bytes / 1e6).toFixed(1)} MB, read from disk (saved ${(ageHours ?? 0).toFixed(1)} h ago at setup), no network call`
+        : `- Hinkal's public pool snapshot for BNB Chain: ${(bytes / 1e6).toFixed(1)} MB, fetched directly before Nym in ${(ms / 1000).toFixed(1)} s`,
+    );
   }
   if (tunnel?.proofFiles) {
     const { total, downloaded } = tunnel.proofFiles;

@@ -8,6 +8,8 @@ AssetClaw's [agent budget vault](https://github.com/assetclaw-labs/agent-budget-
 
 - Demo page: https://assetclaw-labs.github.io/bnb-private-payouts/
 - Nym routing report: [ROUTING_REPORT.md](ROUTING_REPORT.md)
+- Demo video (1:37): https://youtu.be/xbc4ogn6bJw
+- X post introducing it: https://x.com/assetclaw_/status/2133797398379892817
 - Try it yourself without funds: [Try it as a judge](#try-it-as-a-judge-no-funds)
 
 So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), the payout

@@ -177,9 +177,9 @@ payouts were sent by the test script, which doesn't write the agent's payout fil
   deposits. Hinkal's BNB Chain contract held about 270 USDT on December 26, 2026, so the crowd is
   small for now. The demo page reads the live figure.
 - Hinkal screens deposit addresses (Merkle Science). There is no KYC.
-- Hinkal's fee for a USDT payout on BNB Chain, read on December 17, 2026: a flat 0.0200 to 0.0205
-  USDT per wallet, plus 0.25% of each amount when `depositAndWithdraw` pays a list in one go, plus
-  gas. The SDK reads the current fee before each payout.
+- Hinkal's fee for a USDT payout on BNB Chain, read between December 17 and 26, 2026: a flat 0.0200
+  to 0.0214 USDT per wallet, plus 0.25% of each amount when `depositAndWithdraw` pays a list in one
+  go, plus gas. The SDK reads the current fee before each payout.
 - Hinkal's own BNB contract is `0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4`, read from the SDK.
 
 Custody: this uses Hinkal's SDK, so the key stays with whoever runs the script. Hinkal's MCP server

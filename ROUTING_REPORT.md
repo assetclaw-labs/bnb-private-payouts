@@ -9,7 +9,7 @@ Evidence comes from the **Nym routing check** workflow (Actions > Nym routing ch
 secrets and sends no money. Runs 1 to 3 were on December 16, 2026 and runs 4 to 6 on December 17,
 all on a GitHub runner, and run 7 on the evening of December 17 after the DNS-lookup guard. Run 4 added the agent's vault read and the bypass-prevention test. Runs 5
 and 6 read the new demo vault (section 5); run 6 used `NYM_FAST=on` (no cover traffic), the others
-had cover traffic on. Runs 4 to 7 passed: every call went through Nym. A real payout through Nym
+had cover traffic on. Runs 4 to 7 passed: every call went through Nym. Run 8, on December 26, checked the current code (the December 25 payout fix and the pool snapshot saved at setup) and passed the same way, with all 50 unit tests. A real payout through Nym
 on BNB Chain mainnet followed on December 17 (run 10 of the Hinkal BNB test, end of this report).
 
 ## How this report covers the Nym track's rules
@@ -17,8 +17,8 @@ on BNB Chain mainnet followed on December 17 (run 10 of the Hinkal BNB test, end
 | Track rule | Where | Result |
 | --- | --- | --- |
 | List each outbound flow as mixnet or clearnet, and explain every clearnet exception | Section 1 | 11 flows: 6 through the mixnet or with no network, 5 clearnet exceptions, each explained |
-| Compare the source IP an echo service sees with and without the mixnet | Section 2 | The runner's address direct, a Nym exit through Nym, in all 7 runs |
-| Show the check that detects or prevents an accidental bypass | Section 3 | Detection in check runs 1 to 7; a deliberate bypass stopped before it connected in runs 4 to 6, and before its DNS lookup in run 7 |
+| Compare the source IP an echo service sees with and without the mixnet | Section 2 | The runner's address direct, a Nym exit through Nym, in all 8 runs |
+| Show the check that detects or prevents an accidental bypass | Section 3 | Detection in check runs 1 to 8; a deliberate bypass stopped before it connected in runs 4 to 6, and before its DNS lookup in runs 7 and 8 |
 | Compare latency for at least three real flows with and without the mixnet | Section 4 | Four flows, plus a whole mainnet payout step by step (run 10) |
 | End-to-end on BNB Chain | Run 10 | USDT paid to two wallets on BNB Chain mainnet through Hinkal, with every RPC and Hinkal API call through Nym (the public pool snapshot and proof files came directly, before the tunnel, as section 1 explains) |
 | Use of the BNB stack | Section 5 | BSC mainnet and testnet, BEP-20 USDT, public BSC RPC nodes, BscScan |
@@ -55,6 +55,7 @@ once through Nym, in the same process.
 | 5 | 3.42.157.116 (the GitHub runner) | 195.35.9.142 (a Nym exit) |
 | 6 | 20.120.252.248 (the GitHub runner) | 91.226.227.196 (a Nym exit) |
 | 7 | 4.236.173.18 (the GitHub runner) | 157.254.54.45 (a Nym exit) |
+| 8 | 20.64.19.165 (the GitHub runner) | 179.48.250.68 (a Nym exit) |
 
 Runs 2 and 3 also saw a Nym exit, not the runner.
 
@@ -63,10 +64,10 @@ Runs 2 and 3 also saw a Nym exit, not the runner.
 **Detection.** The check logs every TCP connection the process opens (Node's
 `net.client.socket` diagnostics channel). While Nym is on, it fails if any connection goes straight
 to an RPC, to Hinkal or to the IP echo service, or to any host that isn't part of Nym itself.
-In runs 1 to 7 the only direct connections while Nym was on were to Nym's directory and gateway
+In runs 1 to 8 the only direct connections while Nym was on were to Nym's directory and gateway
 (`validator.nymtech.net`, plus `gateway10.petroff-staking.space` in run 4,
 `nym-exit.ro-17.lunardao.net` in run 5, `node-15.privacymeow.fyi` in run 6 and
-`node-28.privacymeow.fyi` in run 7).
+`node-28.privacymeow.fyi` in run 7 and `nym-exit.nl-9.silentriver.foo` in run 8).
 
 **Prevention.** With `NYM=on` the agent installs a guard ([src/guard.ts](src/guard.ts)) with two
 layers. First, it refuses the DNS lookup for the RPC and Hinkal hosts, so a call that misses the
@@ -84,8 +85,8 @@ the local proof-file cache.
 Limits, stated plainly: detection watches TCP connections, and the guard covers the RPC and Hinkal
 hosts. Our code opens no UDP sockets. The DNS-lookup layer was added on December 17 after runs 1 to
 6 and the payout of run 10; those used the connection layer alone, which let a stray call's DNS
-lookup reach the machine's resolver before stopping it. In run 7 the deliberate bypass was stopped
-before its DNS lookup, and the guard stopped no other call.
+lookup reach the machine's resolver before stopping it. In runs 7 and 8 the deliberate bypass was
+stopped before its DNS lookup, and the guard stopped no other call.
 
 ## 4. Latency, direct and through Nym
 
@@ -101,6 +102,11 @@ With cover traffic on (runs 1 to 5):
 
 Run 7 (cover traffic on, after the DNS-lookup guard): tunnel 4.1 s, IP echo 0.3 s direct and 7.6 s
 through Nym, latest block 0.0 s and 15.1 s, Hinkal 2.1 s and 7.3 s, vault read 0.1 s and 12.4 s.
+
+Run 8 (December 26, cover traffic on, [run log](https://github.com/assetclaw-labs/bnb-private-payouts/actions/runs/51915525138)):
+tunnel 6.2 s, IP echo 0.1 s direct and 16.5 s through Nym, latest block 0.2 s and 9.2 s, Hinkal
+1.7 s and 13.1 s, vault read 0.2 s and 18.3 s. Through Nym, the first calls on a new tunnel are the
+slow ones.
 
 With `NYM_FAST=on` (run 6, one run): tunnel 7.0 s, IP echo 5.0 s, latest block 12.3 s, Hinkal
 6.0 s, vault read 9.1 s. One run shows no clear gain over cover traffic on, so the default stays

@@ -1,9 +1,16 @@
 # AssetClaw private payouts on BNB Chain
 
-AssetClaw's entry to the BNB Chain Privacy Hackathon (Hinkal track). An AI agent pays a short
-list of people in USDT on BNB Chain through Hinkal's shielded pool, so the payer's wallet and the
-recipients aren't linked on-chain. The agent's spending rules come from AssetClaw's
-[agent budget vault](https://github.com/assetclaw-labs/agent-budget-vault).
+AssetClaw's entry to the BNB Chain Privacy Hackathon, Hinkal and Nym tracks. An AI agent pays a
+short list of people in USDT on BNB Chain through Hinkal's shielded pool, so the payer's wallet and
+the recipients aren't linked on-chain, and it can send its own network traffic through Nym's
+mixnet, so the RPC node and Hinkal don't see where it runs. The agent's spending rules come from
+AssetClaw's [agent budget vault](https://github.com/assetclaw-labs/agent-budget-vault).
+
+- Demo page: https://assetclaw-labs.github.io/bnb-private-payouts/
+- Nym routing report: [ROUTING_REPORT.md](ROUTING_REPORT.md)
+- Demo video (1:37): https://youtu.be/xbc4ogn6bJw
+- X post introducing it: https://x.com/assetclaw_/status/2133797398379892817
+- Try it yourself without funds: [Try it as a judge](#try-it-as-a-judge-no-funds)
 
 So far: a small script that proves Hinkal works on BNB with a few dollars (week 1), the payout
 module and agent tools that pay from the vault (week 2), the vault on BNB Chain's test network
@@ -29,6 +36,12 @@ Time per step: Nym and Hinkal sign-in 25.4 s, checks 1.8 s, vault pays the agent
 stopped before the deposit about 0.001 USDT short, because the quote left out the 0.25% rate
 Hinkal's `depositAndWithdraw` adds; the vault's payment from that try stayed in the agent wallet
 and was used first here, so the vault topped it up by 0.001 USDT.)
+
+Over the cap, it pays nothing. Later that evening the same two wallets were asked for 0.6 USDT
+each, which needed about 1.24 USDT from the vault against its 1 USDT cap per payment. The agent
+stopped at its checks and sent nothing:
+[agent payout run 6](https://github.com/assetclaw-labs/bnb-private-payouts/actions/runs/50181662793)
+("It needs 1.24388681695548949 USDT from the vault, over the 1 USDT cap per payment").
 
 ### Earlier test payouts
 
@@ -162,9 +175,13 @@ payouts were sent by the test script, which doesn't write the agent's payout fil
   mode) hands it the whole list at once; `shield-withdraw` sends one withdraw per recipient.
 - With `PROVE_LOCALLY=true` (the default) the zero-knowledge proofs are made on the machine running
   the script, not on Hinkal's server.
+- How busy Hinkal's pool is limits the privacy too: a payment hides among everyone else's
+  deposits. Hinkal's BNB Chain contract held about 270 USDT on December 26, 2026, so the crowd is
+  small for now. The demo page reads the live figure.
 - Hinkal screens deposit addresses (Merkle Science). There is no KYC.
-- Hinkal's fee for a USDT payout on BNB Chain, read by the check runs on December 17, 2026: a flat
-  0.0200 USDT per wallet and 0% on top, plus gas. The SDK reads the current fee before each payout.
+- Hinkal's fee for a USDT payout on BNB Chain, read between December 17 and 26, 2026: a flat 0.0200
+  to 0.0214 USDT per wallet, plus 0.25% of each amount when `depositAndWithdraw` pays a list in one
+  go, plus gas. The SDK reads the current fee before each payout.
 - Hinkal's own BNB contract is `0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4`, read from the SDK.
 
 Custody: this uses Hinkal's SDK, so the key stays with whoever runs the script. Hinkal's MCP server
@@ -203,9 +220,19 @@ in 15 minutes through Nym, and in a later run no bytes arrived in two minutes. D
 its files, not when or what the agent pays.
 
 ```
-NYM=off npm run fetch-circuits            # every circuit a payout can use
-NYM=off npm run fetch-circuits -- all     # every EVM circuit
+NYM=off npm run fetch-circuits            # every circuit a payout can use, and the pool snapshot
+NYM=off npm run fetch-circuits -- all     # every EVM circuit, and the pool snapshot
 ```
+
+Hinkal's pool snapshot: to prove locally, the SDK also loads a public snapshot of Hinkal's pool on
+BNB Chain (a few MB), which stalls through Nym like the proof files. `fetch-circuits` saves a fresh
+copy next to the proof files, and with `NYM=on` the agent reads it from disk when it starts, with no
+network call, then reads newer pool events from the RPC through Nym. A copy older than
+`HINKAL_SNAPSHOT_MAX_AGE_HOURS` (default 24) isn't used, since every block since then would have to
+be read through Nym; the agent then downloads a fresh one directly before the tunnel, unless
+`HINKAL_SNAPSHOT_DIRECT=off`. A running agent keeps its copy in memory and follows new events
+through Nym, so this only matters when it starts: run `fetch-circuits` again before a restart more
+than a day after setup.
 
 A payout uses more circuits than the deposit's: each payment also proves the note it spends with a
 commitment calculator. With `NYM=on` and local proving, the agent checks every circuit a payout can
@@ -286,11 +313,43 @@ NYM=on BSC_TEST_KEY=... MODE=check npm run spike
 npm run nym-check
 ```
 
+## Try it as a judge (no funds)
+
+The demo page's two tools run in your browser with nothing to install: the payout cost calculator
+and the recipient-list maker, which gives the same fingerprint the agent checks.
+
+To see the agent's own checks from an AI client, without any money:
+
+1. `npm ci --ignore-scripts` (Node.js 22.18 or later).
+2. Make a list with any two wallets: `npm run make-list -- recipients.json 0xWallet1 0xWallet2`.
+3. Add the server to an MCP client (Claude Desktop, for example), with a brand-new key that holds
+   nothing, and the mainnet demo vault:
+
+   ```json
+   {
+     "mcpServers": {
+       "assetclaw-payouts": {
+         "command": "node",
+         "args": ["/path/to/bnb-private-payouts/src/mcp.ts"],
+         "env": {
+           "AGENT_PRIVATE_KEY": "0x... a new, empty key",
+           "VAULT_ADDRESS": "0xBfc6215bC8d4e8063C4B8BEDa25D17ff5eb4AeD3",
+           "RECIPIENT_LIST": "/path/to/recipients.json"
+         }
+       }
+     }
+   }
+   ```
+
+4. Ask: "Do a dry run paying 0.2 USDT to each wallet on my list."
+
+The dry run signs in to Hinkal, reads the vault and Hinkal's fee, prices the payout, and lists
+every rule that stops it. With your own key and list, it says the list doesn't match the one the
+owner set on the vault and that your key isn't an agent of the vault, and it sends nothing. With
+the owner's list and the vault's agent key, the same request pays, as in the mainnet run above.
+
 ## Next
 
-- A public Dune query of the agent's
-  Hinkal deposits on BNB Chain once mainnet payouts exist (Dune has BNB mainnet, and Hinkal isn't
-  on the test network).
-- The video for the hackathon entry.
+- A public Dune query of the agent's Hinkal deposits on BNB Chain (Dune has BNB mainnet).
 
 MIT licensed.

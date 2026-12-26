@@ -66,6 +66,13 @@ jobs:
         if: steps.circuits.outputs.cache-hit != 'true'
         env:
           NYM: "off"
+          SNAPSHOT: "off"
+        run: npm run fetch-circuits
+      # Setup step, before the agent starts: save Hinkal's public pool snapshot to disk, directly,
+      # so the agent process reads it from disk and makes no direct call when Nym is on.
+      - name: Save Hinkal's pool snapshot (setup)
+        env:
+          NYM: "off"
         run: npm run fetch-circuits
       - name: Write the private list to a file only this job can read
         env:

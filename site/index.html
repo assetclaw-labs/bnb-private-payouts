@@ -38,6 +38,7 @@
           <a class="button" href="#proof">See the mainnet payouts</a>
           <a class="button ghost" href="https://github.com/assetclaw-labs/bnb-private-payouts">Code on GitHub</a>
           <a class="button ghost" href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Nym routing report</a>
+          <a class="button ghost" href="https://youtu.be/xbc4ogn6bJw">Demo video</a>
         </p>
         <ul class="badges">
           <li>Non-custodial: the agent holds its own key</li>
@@ -63,7 +64,7 @@
     </div>
     <div class="wrap">
       <dl class="stats">
-        <div><dt>Private payouts on BNB Chain mainnet</dt><dd>3</dd></div>
+        <div><dt>Private payouts on BNB Chain mainnet: 1 from the vault, 2 tests</dt><dd>3</dd></div>
         <div><dt>Hinkal's fee per wallet</dt><dd>0.02 <small>USDT</small></dd></div>
         <div><dt>Whole payout, Nym off and on</dt><dd>56 <small>s</small> · 91 <small>s</small></dd></div>
       </dl>
@@ -85,7 +86,7 @@
     <section id="proof" class="wrap">
       <p class="kicker">02 · Proof on mainnet</p>
       <h2>Real payouts on BNB Chain</h2>
-      <p class="sub">On December 17, 2026 the agent paid two wallets on BNB Chain mainnet the whole way: from its vault, through Hinkal's pool, with Nym on. Two earlier test payouts show Nym off and Nym on side by side. Nothing on-chain links any deposit to its payments out.</p>
+      <p class="sub">On December 17, 2026 the agent paid two wallets on BNB Chain mainnet the whole way: from its vault, through Hinkal's pool, with Nym on. Two earlier test payouts show Nym off and Nym on side by side. No payment out names the vault or the agent; timing and amounts are the one link left, as section 03 explains.</p>
 
       <div class="runs">
         <article class="run full">
@@ -119,6 +120,8 @@
         </article>
       </div>
 
+      <p class="sub">Over the cap, it pays nothing. Later that evening we asked the agent to pay the same two wallets 0.6 USDT each, which needed about 1.24 USDT from the vault against its 1 USDT cap per payment. It stopped at the check and sent nothing: <a href="https://github.com/assetclaw-labs/bnb-private-payouts/actions/runs/50181662793">agent payout run 6</a>.</p>
+
       <div class="panel">
         <h3>The whole run, step by step</h3>
         <div class="table-scroll">
@@ -149,6 +152,7 @@
         <li><span class="chip pub">Public</span><div><h3>That your vault put a total into Hinkal, and when</h3><p>Anyone can see it: the deposit is public.</p></div></li>
         <li><span class="chip warn">Limit</span><div><h3>Matching the deposit to the payouts by time and amount</h3><p>Possible when the payouts come seconds after the deposit and add up to it, as in our test. The agent can spread them over up to 24 hours so they don't line up.</p></div></li>
         <li><span class="chip warn">Limit</span><div><h3>Hinkal's relayer</h3><p>It sends each payment out of the pool, so it sees the wallets and amounts it pays.</p></div></li>
+        <li><span class="chip warn">Limit</span><div><h3>How busy Hinkal's pool is</h3><p>A payment hides among everyone else's deposits, so a busier pool hides it better. Hinkal's BNB Chain contract held about 270 USDT on December 26, 2026, so the crowd is small for now. Section 04 shows today's figure.</p></div></li>
       </ul>
       <p class="note">If the agent's machine were taken over, the most that could reach a wallet off your list is one day's cap.</p>
     </section>
@@ -232,14 +236,14 @@
       <p class="kicker">07 · Volume</p>
       <h2>Payout volume</h2>
       <div id="volume-out"><p class="muted">Loading…</p></div>
-      <p class="muted">Totals only. They never list wallet addresses.</p>
+      <p class="muted">Totals only. They never list wallet addresses. They count payouts the agent made from its vault; the two test payouts above were sent by the test script, which keeps no payout record.</p>
     </section>
   </main>
 
   <footer>
     <div class="wrap footer-in">
       <a class="brand" href="#top"><img class="logo" src="assetclaw-logo.png" alt="" width="25" height="32"><span>AssetClaw</span></a>
-      <p><a href="https://github.com/assetclaw-labs/bnb-private-payouts">bnb-private-payouts</a> · <a href="https://assetclaw-labs.github.io/agent-budget-vault/?net=bsc">Vault page</a> · <a href="https://github.com/assetclaw-labs/agent-budget-vault">agent-budget-vault</a> · <a href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Routing report</a></p>
+      <p><a href="https://github.com/assetclaw-labs/bnb-private-payouts">bnb-private-payouts</a> · <a href="https://assetclaw-labs.github.io/agent-budget-vault/?net=bsc">Vault page</a> · <a href="https://github.com/assetclaw-labs/agent-budget-vault">agent-budget-vault</a> · <a href="https://github.com/assetclaw-labs/bnb-private-payouts/blob/main/ROUTING_REPORT.md">Routing report</a> · <a href="https://youtu.be/xbc4ogn6bJw">Demo video</a> · <a href="https://x.com/assetclaw_/status/2133797398379892817">X post</a></p>
       <p class="muted">MIT licensed. Not financial advice.</p>
     </div>
   </footer>

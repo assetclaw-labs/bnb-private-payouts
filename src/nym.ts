@@ -23,7 +23,7 @@ import type * as EthersNs from "ethers";
 import { CircuitCache, DEFAULT_CIRCUITS_DIR, PAYOUT_CIRCUITS, useCircuitCache } from "./circuits.ts";
 import { DEFAULT_BSC_RPC } from "./config.ts";
 import { agentHosts, guardDirect, type Guard } from "./guard.ts";
-import { preloadSnapshot, type SnapshotPreload } from "./snapshots.ts";
+import { preloadSnapshot, snapshotMaxAgeHours, type SnapshotPreload } from "./snapshots.ts";
 
 const require = createRequire(import.meta.url);
 const { FetchRequest } = require("ethers") as typeof EthersNs;
@@ -192,7 +192,7 @@ export interface NymTunnel {
   circuits?: CircuitCache;
   /** Refuses direct connections to the RPC and Hinkal. Set once traffic is routed. */
   guard?: Guard;
-  /** Hinkal's public pool snapshot, fetched directly before the tunnel when proofs are made locally. */
+  /** Hinkal's public pool snapshot when proofs are made locally: from disk if saved at setup, else fetched directly before the tunnel. */
   snapshot?: SnapshotPreload;
   /** Hinkal's proof files for a payout: how many were already on disk, and which were fetched directly before the tunnel. */
   proofFiles?: ProofFilesPreload;
@@ -255,7 +255,14 @@ export async function useNymIfOn(env: NodeJS.ProcessEnv = process.env): Promise<
   if (!s.enabled) return null;
   // Proving locally needs Hinkal's pool snapshot, which stalls through Nym (see snapshots.ts).
   const provingLocally = (env.PROVE_LOCALLY ?? "true").toLowerCase() !== "false";
-  const snapshot = provingLocally && (env.HINKAL_SNAPSHOT_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadSnapshot() : undefined;
+  // The copy saved at setup (npm run fetch-circuits) is used when recent; otherwise it is fetched
+  // directly here, before the tunnel, unless HINKAL_SNAPSHOT_DIRECT=off.
+  const snapshot = provingLocally
+    ? await preloadSnapshot(s.circuitsDir, {
+        maxAgeHours: snapshotMaxAgeHours(env),
+        allowDirect: (env.HINKAL_SNAPSHOT_DIRECT ?? "on").toLowerCase() !== "off",
+      })
+    : undefined;
   // The same for the proof files a payout needs (see preloadProofFiles).
   const proofFiles =
     provingLocally && (env.HINKAL_PROOFS_DIRECT ?? "on").toLowerCase() !== "off" ? await preloadProofFiles(s.circuitsDir) : undefined;
